@@ -34,7 +34,8 @@ export const updateProfileSchema = z
     clinic: optionalText(100),
     city: optionalText(80),
     state: optionalText(2),
-    specialty: optionalText(80),
+    // Os slugs de SPECIALTIES. A lista e o limite são regra da entidade.
+    specialties: z.array(z.string().trim()).max(25).optional(),
     bio: optionalText(500),
   })
   .strict()

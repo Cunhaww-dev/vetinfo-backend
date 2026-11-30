@@ -3,6 +3,7 @@ import type {
   User as UserRow,
 } from '../../../generated/prisma/client.ts'
 import { User } from '../domain/user-entity.ts'
+import type { Specialty } from '../domain/specialties.ts'
 import type { UserRepository } from '../domain/user-repository.ts'
 
 export class PrismaUserRepository implements UserRepository {
@@ -47,7 +48,7 @@ export class PrismaUserRepository implements UserRepository {
         clinic: row.clinic,
         city: row.city,
         state: row.state,
-        specialty: row.specialty,
+        specialties: row.specialties as Specialty[],
         bio: row.bio,
       },
       photoKey: row.photoKey,

@@ -7,6 +7,7 @@ import {
   unauthorized,
   uuid,
 } from '../../../shared/docs/responses.ts'
+import { MAX_SPECIALTIES, SPECIALTIES } from '../domain/specialties.ts'
 import {
   activateCrmvSchema,
   registerUserSchema,
@@ -27,7 +28,10 @@ const userSchema = z
     clinic: z.string().nullable().meta({ example: 'Clínica Patas' }),
     city: z.string().nullable().meta({ example: 'Niterói' }),
     state: z.string().nullable().meta({ example: 'RJ' }),
-    specialty: z.string().nullable().meta({ example: 'Clínica de pequenos' }),
+    specialties: z.array(z.enum(SPECIALTIES)).meta({
+      example: ['small-animals', 'wild-and-exotic'],
+      description: `Áreas de atuação, até ${MAX_SPECIALTIES}`,
+    }),
     bio: z.string().nullable(),
     photoUrl: z.string().nullable().meta({
       example: '/users/me/photo?v=1f2e3d',

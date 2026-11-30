@@ -31,7 +31,7 @@ model User {
   clinic          String?
   city            String?
   state           String?
-  specialty       String?
+  specialties     String[]          @default([])
   bio             String?
   photoKey        String?           @map("photo_key")
   createdAt       DateTime          @default(now()) @map("created_at")
