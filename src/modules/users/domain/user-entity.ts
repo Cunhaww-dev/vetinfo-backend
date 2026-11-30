@@ -6,6 +6,7 @@ import { CrmvRequiredForProfessional } from './errors/crmv-required-for-professi
 import { CrmvAlreadyActivated } from './errors/crmv-already-activated.ts'
 import { InvalidCrmvFormat } from './errors/invalid-crmv-format.ts'
 import { InvalidProfile } from './errors/invalid-profile.ts'
+import { MAX_SPECIALTIES, SPECIALTIES, type Specialty } from './specialties.ts'
 
 export type UserType = 'professional' | 'student'
 
@@ -22,7 +23,7 @@ export type UserProfile = {
   clinic: string | null
   city: string | null
   state: string | null
-  specialty: string | null
+  specialties: Specialty[]
   bio: string | null
 }
 
@@ -33,7 +34,8 @@ export type UpdateProfileInput = {
   clinic?: string | null
   city?: string | null
   state?: string | null
-  specialty?: string | null
+  // A lista inteira: o que vier substitui a anterior. [] apaga.
+  specialties?: string[]
   bio?: string | null
 }
 
@@ -60,7 +62,7 @@ const EMPTY_PROFILE: UserProfile = {
   clinic: null,
   city: null,
   state: null,
-  specialty: null,
+  specialties: [],
   bio: null,
 }
 
@@ -156,7 +158,6 @@ export class User {
       clinic: clean(input.clinic),
       city: clean(input.city),
       state: clean(input.state)?.toUpperCase(),
-      specialty: clean(input.specialty),
       bio: clean(input.bio),
     }
 
@@ -173,8 +174,22 @@ export class User {
     if (changes.state && !STATE_FORMAT.test(changes.state))
       return left(new InvalidProfile('state'))
 
-    const keep = <K extends keyof UserProfile>(key: K) =>
-      changes[key] === undefined ? this.profile[key] : changes[key]
+    let specialties = this.profile.specialties
+    if (input.specialties !== undefined) {
+      const unique = [...new Set(input.specialties)]
+      if (
+        unique.length > MAX_SPECIALTIES ||
+        unique.some((item) => !SPECIALTIES.includes(item as Specialty))
+      )
+        return left(new InvalidProfile('specialties'))
+      specialties = unique as Specialty[]
+    }
+
+    const keep = <
+      K extends Exclude<keyof UserProfile, 'specialties' | 'phone'>,
+    >(
+      key: K,
+    ) => (changes[key] === undefined ? this.profile[key] : changes[key])
 
     return right(
       new User({
@@ -185,7 +200,7 @@ export class User {
           clinic: keep('clinic'),
           city: keep('city'),
           state: keep('state'),
-          specialty: keep('specialty'),
+          specialties,
           bio: keep('bio'),
         },
       }),

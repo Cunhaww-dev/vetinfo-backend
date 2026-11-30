@@ -114,3 +114,31 @@ describe('User.updateProfile', () => {
     })
   })
 })
+
+describe('User.updateProfile, áreas de atuação', () => {
+  it('guarda as áreas da lista, sem repetir', () => {
+    const user = student().updateProfile({
+      specialties: ['wild-and-exotic', 'birds', 'birds'],
+    }).value as User
+
+    expect(user.profile.specialties).toEqual(['wild-and-exotic', 'birds'])
+  })
+
+  it('recusa área fora da lista e mais de 5 áreas', () => {
+    expect(
+      student().updateProfile({ specialties: ['astrologia'] }).value,
+    ).toMatchObject({ code: 'INVALID_PROFILE' })
+    expect(
+      student().updateProfile({
+        specialties: [
+          'surgery',
+          'cardiology',
+          'dermatology',
+          'oncology',
+          'neurology',
+          'nutrition',
+        ],
+      }).value,
+    ).toMatchObject({ code: 'INVALID_PROFILE' })
+  })
+})
