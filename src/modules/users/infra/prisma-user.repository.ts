@@ -25,6 +25,9 @@ export class PrismaUserRepository implements UserRepository {
         type: user.type,
         crmv: user.crmv,
         crmvActivatedAt: user.crmvActivatedAt,
+        name: user.name,
+        ...user.profile,
+        photoKey: user.photoKey,
       },
     })
   }
@@ -39,6 +42,15 @@ export class PrismaUserRepository implements UserRepository {
       crmv: row.crmv,
       createdAt: row.createdAt,
       crmvActivatedAt: row.crmvActivatedAt,
+      profile: {
+        phone: row.phone,
+        clinic: row.clinic,
+        city: row.city,
+        state: row.state,
+        specialty: row.specialty,
+        bio: row.bio,
+      },
+      photoKey: row.photoKey,
     })
   }
 }
