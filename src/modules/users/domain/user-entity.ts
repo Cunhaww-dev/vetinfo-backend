@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { type Either, left, right } from '../../../shared/either/either.ts'
 import type { DomainError } from '../../../shared/errors/domain-error.ts'
+import { Phone } from '../../guardians/domain/phone.ts'
 import { CrmvRequiredForProfessional } from './errors/crmv-required-for-professional.ts'
 import { CrmvAlreadyActivated } from './errors/crmv-already-activated.ts'
 import { InvalidCrmvFormat } from './errors/invalid-crmv-format.ts'
+import { InvalidProfile } from './errors/invalid-profile.ts'
 
 export type UserType = 'professional' | 'student'
 
@@ -14,7 +16,28 @@ type CreateUserInput = {
   crmv?: string | null
 }
 
-type RestoreUserProps = {
+// O perfil que o próprio vet edita. null = não preenchido.
+export type UserProfile = {
+  phone: string | null
+  clinic: string | null
+  city: string | null
+  state: string | null
+  specialty: string | null
+  bio: string | null
+}
+
+// undefined = não mexer. null ou "" = apagar.
+export type UpdateProfileInput = {
+  name?: string
+  phone?: string | null
+  clinic?: string | null
+  city?: string | null
+  state?: string | null
+  specialty?: string | null
+  bio?: string | null
+}
+
+type UserProps = {
   id: string
   name: string
   email: string
@@ -22,6 +45,23 @@ type RestoreUserProps = {
   crmv: string | null
   createdAt: Date
   crmvActivatedAt: Date | null
+  profile: UserProfile
+  photoKey: string | null
+}
+
+// O perfil e a foto são opcionais aqui: quem não sabe deles (o cadastro) não precisa passar
+type RestoreUserProps = Omit<UserProps, 'profile' | 'photoKey'> & {
+  profile?: UserProfile
+  photoKey?: string | null
+}
+
+const EMPTY_PROFILE: UserProfile = {
+  phone: null,
+  clinic: null,
+  city: null,
+  state: null,
+  specialty: null,
+  bio: null,
 }
 
 // UF + 1 a 6 números (Resolução CFMV 1.475/2022). O "S" no fim é a inscrição secundária,
@@ -29,17 +69,38 @@ type RestoreUserProps = {
 const UFS =
   'AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO'
 const CRMV_FORMAT = new RegExp(`^(${UFS})\\d{1,6}S?$`)
+const STATE_FORMAT = new RegExp(`^(${UFS})$`)
+
+// "  " vira null: campo em branco é campo apagado
+const clean = (value: string | null | undefined) =>
+  value === undefined ? undefined : value?.trim() || null
 
 export class User {
-  private constructor(
-    readonly id: string,
-    readonly name: string,
-    readonly email: string,
-    readonly type: UserType,
-    readonly crmv: string | null,
-    readonly createdAt: Date,
-    readonly crmvActivatedAt: Date | null,
-  ) {}
+  readonly id: string
+  readonly name: string
+  readonly email: string
+  readonly type: UserType
+  readonly crmv: string | null
+  readonly createdAt: Date
+  readonly crmvActivatedAt: Date | null
+  readonly profile: UserProfile
+  readonly photoKey: string | null
+
+  private constructor(props: UserProps) {
+    this.id = props.id
+    this.name = props.name
+    this.email = props.email
+    this.type = props.type
+    this.crmv = props.crmv
+    this.createdAt = props.createdAt
+    this.crmvActivatedAt = props.crmvActivatedAt
+    this.profile = props.profile
+    this.photoKey = props.photoKey
+  }
+
+  private get props(): UserProps {
+    return { ...this }
+  }
 
   // O create é pra criar um usuário. E o restore pega esse usuário do banco monta o JSON em domínio e utiliza na aplicação. Eles são statics pq o constructor é private, assim só quem esta dentro da classe consegue chamar o new User.
   static create(input: CreateUserInput): Either<DomainError, User> {
@@ -53,15 +114,17 @@ export class User {
     const now = new Date()
 
     return right(
-      new User(
-        randomUUID(),
-        input.name,
-        input.email.trim().toLowerCase(),
-        input.type,
-        input.type === 'professional' ? crmv : null,
-        now,
-        input.type === 'professional' ? now : null,
-      ),
+      new User({
+        id: randomUUID(),
+        name: input.name,
+        email: input.email.trim().toLowerCase(),
+        type: input.type,
+        crmv: input.type === 'professional' ? crmv : null,
+        createdAt: now,
+        crmvActivatedAt: input.type === 'professional' ? now : null,
+        profile: EMPTY_PROFILE,
+        photoKey: null,
+      }),
     )
   }
 
@@ -73,27 +136,72 @@ export class User {
       return left(new InvalidCrmvFormat(normalized))
 
     return right(
-      new User(
-        this.id,
-        this.name,
-        this.email,
-        'professional',
-        normalized,
-        this.createdAt,
-        new Date(),
-      ),
+      new User({
+        ...this.props,
+        type: 'professional',
+        crmv: normalized,
+        crmvActivatedAt: new Date(),
+      }),
     )
   }
 
-  static restore(props: RestoreUserProps): User {
-    return new User(
-      props.id,
-      props.name,
-      props.email,
-      props.type,
-      props.crmv,
-      props.createdAt,
-      props.crmvActivatedAt,
+  // O vet edita o nome e o perfil. O e-mail, o tipo e o CRMV não mudam por aqui:
+  // o CRMV validado não muda mais, e o estudante vira profissional pelo activateCrmv.
+  updateProfile(input: UpdateProfileInput): Either<DomainError, User> {
+    const name = input.name === undefined ? this.name : input.name.trim()
+    if (name.length < 3) return left(new InvalidProfile('name'))
+
+    const changes = {
+      phone: clean(input.phone),
+      clinic: clean(input.clinic),
+      city: clean(input.city),
+      state: clean(input.state)?.toUpperCase(),
+      specialty: clean(input.specialty),
+      bio: clean(input.bio),
+    }
+
+    let phone = this.profile.phone
+    if (changes.phone !== undefined) {
+      if (changes.phone === null) phone = null
+      else {
+        const result = Phone.create(changes.phone)
+        if (result.isLeft()) return left(result.value)
+        phone = result.value.value
+      }
+    }
+
+    if (changes.state && !STATE_FORMAT.test(changes.state))
+      return left(new InvalidProfile('state'))
+
+    const keep = <K extends keyof UserProfile>(key: K) =>
+      changes[key] === undefined ? this.profile[key] : changes[key]
+
+    return right(
+      new User({
+        ...this.props,
+        name,
+        profile: {
+          phone,
+          clinic: keep('clinic'),
+          city: keep('city'),
+          state: keep('state'),
+          specialty: keep('specialty'),
+          bio: keep('bio'),
+        },
+      }),
     )
+  }
+
+  // Trocar ou tirar a foto (null) devolve um User novo
+  changePhoto(photoKey: string | null): User {
+    return new User({ ...this.props, photoKey })
+  }
+
+  static restore(props: RestoreUserProps): User {
+    return new User({
+      ...props,
+      profile: props.profile ?? EMPTY_PROFILE,
+      photoKey: props.photoKey ?? null,
+    })
   }
 }

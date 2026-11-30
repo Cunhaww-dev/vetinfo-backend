@@ -26,6 +26,14 @@ model User {
   type            UserType
   crmv            String?
   crmvActivatedAt DateTime?         @map("crmv_activated_at")
+  // O perfil que o próprio vet edita. Tudo opcional, menos o nome.
+  phone           String?
+  clinic          String?
+  city            String?
+  state           String?
+  specialty       String?
+  bio             String?
+  photoKey        String?           @map("photo_key")
   createdAt       DateTime          @default(now()) @map("created_at")
   updatedAt       DateTime          @updatedAt @map("updated_at")
   sessions        Session[]
