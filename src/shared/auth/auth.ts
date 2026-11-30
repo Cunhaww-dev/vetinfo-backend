@@ -19,6 +19,8 @@ function hideToken(body: unknown): unknown {
 
 const ROUTES_WITH_TOKEN = ['/sign-in/email', '/get-session', '/list-sessions']
 
+const BLOCKED_ROUTES = ['/sign-up/email', '/update-user']
+
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: 'postgresql' }), // A lib usa o nosso client, acha a table pelo nome do model
 
@@ -34,9 +36,13 @@ export const auth = betterAuth({
   },
 
   hooks: {
-    // Fecha o cadastro direto por HTTP. O cadastro passa por POST/users que valida o CRMV na entity
+    // Fecha 2 rotas da lib para chamadas HTTP:
+    // - /sign-up/email: o cadastro passa por POST /users, que valida o CRMV na entity.
+    // - /update-user: ela aceita os campos extras (type, crmv). Um estudante virava
+    //   profissional com qualquer CRMV, e um CRMV validado podia ser trocado.
+    //   A edição do perfil passa pelas rotas do módulo de usuários.
     before: createAuthMiddleware(async (ctx) => {
-      if (ctx.path === '/sign-up/email' && ctx.request) {
+      if (BLOCKED_ROUTES.includes(ctx.path) && ctx.request) {
         throw new APIError('NOT_FOUND')
       }
     }),
