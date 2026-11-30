@@ -12,6 +12,7 @@ import { shareRouter } from './modules/shares/infra/share.routes.ts'
 import { consentRouter } from './modules/consents/infra/consent.routes.ts'
 import { attachmentRouter } from './modules/attachments/infra/attachment.routes.ts'
 import { vaccineRouter } from './modules/vaccines/infra/vaccine.routes.ts'
+import { notificationRouter } from './modules/notifications/infra/notification.routes.ts'
 import { medicationRouter } from './modules/medications/infra/medication.routes.ts'
 import { errorHandler } from './shared/http/error-handler.middleware.ts'
 import { routeNotFound } from './shared/http/route-not-found.middleware.ts'
@@ -28,6 +29,7 @@ app.use(catalogRouter)
 app.use(guardianRouter)
 app.use(medicationRouter)
 app.use(vaccineRouter)
+app.use(notificationRouter)
 app.use(attachmentRouter)
 app.use(consentRouter)
 app.use(shareRouter)
