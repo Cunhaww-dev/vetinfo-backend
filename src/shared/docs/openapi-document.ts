@@ -4,6 +4,7 @@ import { sharePaths } from '../../modules/shares/infra/share.docs.ts'
 import { consentPaths } from '../../modules/consents/infra/consent.docs.ts'
 import { attachmentPaths } from '../../modules/attachments/infra/attachment.docs.ts'
 import { vaccinePaths } from '../../modules/vaccines/infra/vaccine.docs.ts'
+import { notificationPaths } from '../../modules/notifications/infra/notification.docs.ts'
 import { medicationPaths } from '../../modules/medications/infra/medication.docs.ts'
 import { guardianPaths } from '../../modules/guardians/infra/guardian.docs.ts'
 import { patientPaths } from '../../modules/patients/infra/patient.docs.ts'
@@ -48,6 +49,7 @@ export const openApiDocument = createDocument(
     tags: [
       { name: 'Auth', description: 'Sessão (rotas do better-auth)' },
       { name: 'Users', description: 'Usuários e CRMV' },
+      { name: 'Notifications', description: 'Avisos e o que já foi lido' },
       { name: 'Catalog', description: 'Espécies e raças' },
       { name: 'Guardians', description: 'Tutores' },
       { name: 'Patients', description: 'Pacientes' },
@@ -75,6 +77,7 @@ export const openApiDocument = createDocument(
       ...visitPaths,
       ...medicationPaths,
       ...vaccinePaths,
+      ...notificationPaths,
       ...attachmentPaths,
       ...consentPaths,
       ...sharePaths,
