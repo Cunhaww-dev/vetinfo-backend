@@ -15,3 +15,26 @@ export const registerUserSchema = z.object({
 export const activateCrmvSchema = z.object({
   crmv: z.string().trim().min(1, 'CRMV is required'),
 })
+
+// Campo de texto opcional: string (até max), null ou "" para apagar
+const optionalText = (max: number) =>
+  z.string().trim().max(max, `Must have at most ${max} characters`).nullish()
+
+// Só a forma. O telefone (DDD) e a UF são regra da entidade.
+// email, type e crmv não entram: o .strict() recusa a requisição que tentar mudar.
+export const updateProfileSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(3, 'Name must have at least 3 characters')
+      .max(100, 'Must have at most 100 characters')
+      .optional(),
+    phone: optionalText(20),
+    clinic: optionalText(100),
+    city: optionalText(80),
+    state: optionalText(2),
+    specialty: optionalText(80),
+    bio: optionalText(500),
+  })
+  .strict()
