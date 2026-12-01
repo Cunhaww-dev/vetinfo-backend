@@ -3,6 +3,7 @@ import { betterAuth } from 'better-auth'
 import { prismaAdapter } from 'better-auth/adapters/prisma'
 import { prisma } from '../prisma/client.ts'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
+import { lastLoginMethod } from 'better-auth/plugins'
 
 type WithToken = { token?: unknown }
 
@@ -21,10 +22,31 @@ const ROUTES_WITH_TOKEN = ['/sign-in/email', '/get-session', '/list-sessions']
 
 const BLOCKED_ROUTES = ['/sign-up/email', '/update-user']
 
+// O Google só liga com as 2 variáveis no .env. Sem elas (CI, testes), o login
+// com e-mail e senha continua igual e a rota do Google responde erro.
+const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env
+const google =
+  GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
+    ? {
+        google: {
+          clientId: GOOGLE_CLIENT_ID,
+          clientSecret: GOOGLE_CLIENT_SECRET,
+          // Sempre mostra a escolha de conta: quem tem 2 Gmails escolhe qual usar
+          prompt: 'select_account' as const,
+        },
+      }
+    : undefined
+
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: 'postgresql' }), // A lib usa o nosso client, acha a table pelo nome do model
 
   emailAndPassword: { enabled: true },
+
+  socialProviders: google,
+
+  // Grava num cookie (não httpOnly, 30 dias) como a pessoa entrou da última vez:
+  // "email" ou "google". O front lê e mostra o badge "Último usado".
+  plugins: [lastLoginMethod()],
 
   user: {
     additionalFields: {
@@ -32,6 +54,27 @@ export const auth = betterAuth({
       type: { type: ['professional', 'student'], required: true },
       crmv: { type: 'string', required: false },
       crmvActivatedAt: { type: 'date', required: false },
+      // input: false = ninguém manda pelo corpo. Quem preenche é o hook abaixo.
+      typeConfirmedAt: { type: 'date', required: false, input: false },
+    },
+  },
+
+  databaseHooks: {
+    user: {
+      create: {
+        // O cadastro com senha (POST /users) já manda o tipo. O Google não manda:
+        // a conta nasce estudante, e o primeiro acesso pergunta se tem CRMV.
+        before: async (user) => {
+          const chosen = 'type' in user && user.type
+          return {
+            data: {
+              ...user,
+              type: chosen || 'student',
+              typeConfirmedAt: chosen ? new Date() : null,
+            },
+          }
+        },
+      },
     },
   },
 
