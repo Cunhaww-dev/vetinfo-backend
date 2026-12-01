@@ -76,6 +76,4 @@ export interface VisitRepository {
   ): Promise<VisitSearchResult>
   // As vacinas vivas do atendimento. A vacinação só finaliza com pelo menos 1
   countVaccines(visitId: string, userId: string): Promise<number>
-  // false = não existe, é de outro usuário ou já foi apagado
-  softDelete(id: string, userId: string): Promise<boolean>
 }
