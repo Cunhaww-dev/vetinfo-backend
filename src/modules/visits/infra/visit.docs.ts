@@ -232,7 +232,7 @@ export const visitPaths: ZodOpenApiPathsObject = {
       operationId: 'finishVisit',
       summary: 'Finaliza um atendimento',
       description:
-        'Marca o atendimento como finalizado, com a data de agora. Finalizar de novo não é erro: a data continua a da primeira vez. Depois de finalizado, o atendimento ainda pode ser editado. A vacinação só finaliza com pelo menos 1 vacina.',
+        'Marca o atendimento como finalizado, com a data de agora. Finalizar de novo não é erro: a data continua a da primeira vez. Depois de finalizado, o atendimento não muda mais: nem ele, nem as medicações, nem as vacinas dele. Não existe rota para apagar atendimento. A vacinação só finaliza com pelo menos 1 vacina.',
       requestParams: visitParams,
       responses: {
         '200': json('O atendimento finalizado', visitSchema),
@@ -259,7 +259,7 @@ export const visitPaths: ZodOpenApiPathsObject = {
       operationId: 'updateVisit',
       summary: 'Muda um atendimento',
       description:
-        'Campo ausente não muda. `null` apaga o campo. O autor, o `authorType` e o `type` nunca mudam.',
+        'Campo ausente não muda. `null` apaga o campo. O autor, o `authorType` e o `type` nunca mudam. Só o atendimento em andamento é editado.',
       requestParams: visitParams,
       requestBody: {
         content: { 'application/json': { schema: updateVisitSchema } },
@@ -269,6 +269,9 @@ export const visitPaths: ZodOpenApiPathsObject = {
         '400': badRequest,
         '401': unauthorized,
         '404': visitNotFound,
+        '409': error(
+          'O atendimento já foi finalizado e não muda mais (VISIT_FINISHED)',
+        ),
         '422': invalidVisit,
       },
     },

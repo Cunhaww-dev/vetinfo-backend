@@ -151,13 +151,12 @@ describe('Visit', () => {
       expect(finished.finish()).toBe(finished)
     })
 
-    it('editar depois de finalizar funciona e não reabre', () => {
+    it('depois de finalizar, não edita mais', () => {
       const finished = (create('2024-02-01T10:00:00Z').value as Visit).finish()
-      const updated = finished.update({ soap: { plan: 'Retorno' } }, dog)
-        .value as Visit
 
-      expect(updated.soap.plan).toBe('Retorno')
-      expect(updated.finishedAt).toBe(finished.finishedAt)
+      expect(
+        finished.update({ soap: { plan: 'Retorno' } }, dog).value,
+      ).toMatchObject({ code: 'VISIT_FINISHED' })
     })
   })
 })
