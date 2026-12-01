@@ -12,6 +12,11 @@ export const registerUserSchema = z.object({
   crmv: z.string().trim().nullish(),
 })
 
+// Primeiro acesso: com o CRMV vira profissional. Sem ele (null), segue estudante.
+export const confirmTypeSchema = z.object({
+  crmv: z.string().trim().min(1, 'CRMV is required').nullable(),
+})
+
 export const activateCrmvSchema = z.object({
   crmv: z.string().trim().min(1, 'CRMV is required'),
 })

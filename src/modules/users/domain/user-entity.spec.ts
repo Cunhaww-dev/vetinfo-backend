@@ -142,3 +142,52 @@ describe('User.updateProfile, áreas de atuação', () => {
     ).toMatchObject({ code: 'INVALID_PROFILE' })
   })
 })
+
+describe('User.confirmType (primeiro acesso do Google)', () => {
+  const googleUser = () =>
+    User.restore({
+      id: 'user-1',
+      name: 'Google User',
+      email: 'google@test.com',
+      type: 'student',
+      crmv: null,
+      createdAt: new Date(),
+      crmvActivatedAt: null,
+      typeConfirmedAt: null,
+    })
+
+  it('sem CRMV, segue estudante e fica confirmado', () => {
+    const user = googleUser().confirmType(null).value as User
+    expect(user.type).toBe('student')
+    expect(user.typeConfirmedAt).toBeInstanceOf(Date)
+  })
+
+  it('com CRMV, vira profissional', () => {
+    const user = googleUser().confirmType(' sp12345 ').value as User
+    expect(user.type).toBe('professional')
+    expect(user.crmv).toBe('SP12345')
+    expect(user.typeConfirmedAt).toBeInstanceOf(Date)
+  })
+
+  it('recusa CRMV fora do formato', () => {
+    expect(googleUser().confirmType('123').value).toMatchObject({
+      code: 'INVALID_CRMV_FORMAT',
+    })
+  })
+
+  it('acontece uma vez só', () => {
+    const user = googleUser().confirmType(null).value as User
+    expect(user.confirmType('SP12345').value).toMatchObject({
+      code: 'TYPE_ALREADY_CONFIRMED',
+    })
+  })
+
+  it('quem se cadastra com senha já nasce confirmado', () => {
+    const user = User.create({
+      name: 'Ana',
+      email: 'ana@test.com',
+      type: 'student',
+    }).value as User
+    expect(user.typeConfirmedAt).toBeInstanceOf(Date)
+  })
+})

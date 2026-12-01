@@ -62,6 +62,7 @@ export class BetterAuthProvider implements AuthProvider {
         crmv: created.crmv ?? null,
         createdAt: created.createdAt,
         crmvActivatedAt: created.crmvActivatedAt ?? null,
+        typeConfirmedAt: created.typeConfirmedAt ?? null,
       }),
     )
   }

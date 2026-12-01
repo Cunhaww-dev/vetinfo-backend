@@ -10,6 +10,7 @@ import {
 import { MAX_SPECIALTIES, SPECIALTIES } from '../domain/specialties.ts'
 import {
   activateCrmvSchema,
+  confirmTypeSchema,
   registerUserSchema,
   updateProfileSchema,
 } from '../user.schema.ts'
@@ -23,6 +24,10 @@ const userSchema = z
     crmv: z.string().nullable().meta({ example: 'RJ54321' }),
     crmvActivatedAt: z.iso.datetime().nullable().meta({
       description: 'Quando o CRMV foi validado. null = estudante',
+    }),
+    typeConfirmedAt: z.iso.datetime().nullable().meta({
+      description:
+        'Quando a pessoa escolheu o tipo. null = entrou pelo Google e ainda não passou pelo primeiro acesso',
     }),
     phone: z.string().nullable().meta({ example: '21999990000' }),
     clinic: z.string().nullable().meta({ example: 'Clínica Patas' }),
@@ -164,6 +169,25 @@ export const userPaths: ZodOpenApiPathsObject = {
         '400': badRequest,
         '401': unauthorized,
         '409': error('O CRMV já foi ativado (CRMV_ALREADY_ACTIVATED)'),
+        '422': error('CRMV fora do formato (INVALID_CRMV_FORMAT)'),
+      },
+    },
+  },
+  '/users/me/type': {
+    post: {
+      tags: ['Users'],
+      operationId: 'confirmUserType',
+      summary: 'Primeiro acesso: estudante ou profissional',
+      description:
+        'Só para a conta criada pelo Google, que nasce `student` e com `typeConfirmedAt` null. Com o `crmv`, vira professional. Com `crmv: null`, segue estudante. Acontece uma vez só.',
+      requestBody: {
+        content: { 'application/json': { schema: confirmTypeSchema } },
+      },
+      responses: {
+        '200': json('O usuário com o tipo confirmado', userSchema),
+        '400': badRequest,
+        '401': unauthorized,
+        '409': error('O tipo já foi escolhido (TYPE_ALREADY_CONFIRMED)'),
         '422': error('CRMV fora do formato (INVALID_CRMV_FORMAT)'),
       },
     },
