@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { type Either, left, right } from '../../../shared/either/either.ts'
 import type { DomainError } from '../../../shared/errors/domain-error.ts'
 import { InvalidMedicationDates } from './errors/invalid-medication-dates.ts'
+import { InvalidStopDate } from './errors/invalid-stop-date.ts'
+import { MedicationAlreadyStopped } from './errors/medication-already-stopped.ts'
+import { MedicationNotContinuous } from './errors/medication-not-continuous.ts'
 
 export const MEDICATION_ROUTES = [
   'oral',
@@ -59,6 +62,7 @@ type RestoreMedicationProps = {
   startDate: Date
   endDate: Date | null
   continuousUse: boolean
+  stoppedAt?: Date | null
   notes: string | null
   createdAt: Date
 }
@@ -87,11 +91,43 @@ export class Medication {
     readonly continuousUse: boolean,
     readonly notes: string | null,
     readonly createdAt: Date,
+    readonly stoppedAt: Date | null = null, // uso contínuo encerrado neste dia
   ) {}
 
-  // Ativa = ainda não chegou na data de término (ou não tem término)
+  // Ativa = não foi encerrada e ainda não chegou na data de término (ou não tem término)
   get active(): boolean {
+    if (this.stoppedAt) return false
     return this.endDate === null || this.endDate.getTime() >= today().getTime()
+  }
+
+  // Encerra o uso contínuo. Funciona até com o atendimento finalizado: a prescrição
+  // não muda, só fica registrado o dia em que o paciente parou.
+  stop(date: Date): Either<DomainError, Medication> {
+    if (!this.continuousUse) return left(new MedicationNotContinuous())
+    if (this.stoppedAt) return left(new MedicationAlreadyStopped())
+    if (
+      date.getTime() < this.startDate.getTime() ||
+      date.getTime() > today().getTime()
+    )
+      return left(new InvalidStopDate())
+
+    return right(
+      new Medication(
+        this.id,
+        this.userId,
+        this.visitId,
+        this.name,
+        this.dosage,
+        this.frequency,
+        this.route,
+        this.startDate,
+        this.endDate,
+        this.continuousUse,
+        this.notes,
+        this.createdAt,
+        date,
+      ),
+    )
   }
 
   static create(input: CreateMedicationInput): Either<DomainError, Medication> {
@@ -140,6 +176,7 @@ export class Medication {
           ? this.notes
           : changes.notes?.trim() || null,
         this.createdAt,
+        this.stoppedAt,
       ),
     )
   }
@@ -158,6 +195,7 @@ export class Medication {
       props.continuousUse,
       props.notes,
       props.createdAt,
+      props.stoppedAt ?? null,
     )
   }
 }

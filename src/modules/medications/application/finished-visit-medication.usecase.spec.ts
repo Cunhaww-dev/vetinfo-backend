@@ -3,6 +3,7 @@ import { Medication } from '../domain/medication-entity.ts'
 import type { MedicationRepository } from '../domain/medication-repository.ts'
 import { DeleteMedication } from './delete-medication.usecase.ts'
 import { RegisterMedication } from './register-medication.usecase.ts'
+import { StopMedication } from './stop-medication.usecase.ts'
 import { UpdateMedication } from './update-medication.usecase.ts'
 
 // Só o que os 3 use cases usam: o atendimento, a medicação e salvar
@@ -15,6 +16,7 @@ const setup = (finished: boolean) => {
     frequency: '1x ao dia',
     route: 'oral',
     startDate: new Date('2026-11-01'),
+    continuousUse: true,
   }).value as Medication
   let changed = false
   const repo = {
@@ -83,5 +85,16 @@ describe('Medicação de atendimento finalizado', () => {
       ).isRight(),
     ).toBe(true)
     expect((await new DeleteMedication(repo).execute(ids)).isRight()).toBe(true)
+  })
+
+  it('encerra o uso contínuo mesmo com o atendimento finalizado', async () => {
+    const { repo, medication, changed } = setup(true)
+    const result = await new StopMedication(repo).execute({
+      userId: 'vet-a',
+      medicationId: medication.id,
+    })
+    expect(result.isRight()).toBe(true)
+    expect((result.value as Medication).active).toBe(false)
+    expect(changed()).toBe(true)
   })
 })
