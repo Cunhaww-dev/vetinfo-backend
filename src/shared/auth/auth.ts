@@ -51,7 +51,13 @@ export const auth = betterAuth({
   user: {
     additionalFields: {
       // Ensinando pra lib as nossas colunas.
-      type: { type: ['professional', 'student'], required: true },
+      // O padrão vale só para o Google, que não manda o tipo. O cadastro com
+      // senha (POST /users) sempre manda o que a pessoa escolheu no form.
+      type: {
+        type: ['professional', 'student'],
+        required: true,
+        defaultValue: 'student',
+      },
       crmv: { type: 'string', required: false },
       crmvActivatedAt: { type: 'date', required: false },
       // input: false = ninguém manda pelo corpo. Quem preenche é o hook abaixo.
@@ -62,16 +68,13 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        // O cadastro com senha (POST /users) já manda o tipo. O Google não manda:
-        // a conta nasce estudante, e o primeiro acesso pergunta se tem CRMV.
-        before: async (user) => {
-          const chosen = 'type' in user && user.type
+        // Só o cadastro com senha (POST /users chama o /sign-up/email) escolhe o
+        // tipo no form. O Google (/callback/google) nasce estudante sem confirmar,
+        // e o primeiro acesso pergunta se tem CRMV.
+        before: async (user, context) => {
+          const chosen = context?.path === '/sign-up/email'
           return {
-            data: {
-              ...user,
-              type: chosen || 'student',
-              typeConfirmedAt: chosen ? new Date() : null,
-            },
+            data: { ...user, typeConfirmedAt: chosen ? new Date() : null },
           }
         },
       },

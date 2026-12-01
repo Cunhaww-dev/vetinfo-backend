@@ -4,6 +4,8 @@ import { prisma } from '../../src/shared/prisma/client.ts'
 
 // O Google cria o usuário pelo createOAuthUser da lib, sem o tipo.
 // Aqui chamamos o mesmo método, sem precisar do Google de verdade.
+// Atenção: o callback do Google confere os campos obrigatórios antes (por isso
+// o type tem defaultValue). Este teste não passa por essa conferência.
 
 beforeAll(async () => {
   if (!process.env.DATABASE_URL?.includes('_test'))
