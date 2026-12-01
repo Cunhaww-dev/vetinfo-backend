@@ -1,7 +1,11 @@
 import type { Medication } from './medication-entity.ts'
 
 // Só o que a medicação precisa saber do atendimento
-export type MedicationVisit = { id: string; visitedAt: Date }
+export type MedicationVisit = {
+  id: string
+  visitedAt: Date
+  finishedAt: Date | null
+}
 
 // Toda busca recebe o userId. Um usuário nunca enxerga a medicação de outro.
 export interface MedicationRepository {

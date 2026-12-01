@@ -60,7 +60,7 @@ export const vaccinePaths: ZodOpenApiPathsObject = {
       operationId: 'registerVaccine',
       summary: 'Registra uma vacina no paciente',
       description:
-        'O `visitId` é opcional: vacina de histórico antigo entra sem atendimento. Sem `appliedAt`, vale o dia do atendimento, ou hoje.',
+        'O `visitId` é opcional: vacina de histórico antigo entra sem atendimento. Sem `appliedAt`, vale o dia do atendimento, ou hoje. O atendimento precisa estar em andamento. A vacina nunca é apagada, só editada.',
       requestParams: patientParams,
       requestBody: {
         content: { 'application/json': { schema: registerVaccineSchema } },
@@ -71,6 +71,9 @@ export const vaccinePaths: ZodOpenApiPathsObject = {
         '401': unauthorized,
         '404': error(
           'Paciente (PATIENT_NOT_FOUND) ou atendimento (VISIT_NOT_FOUND) não existe. Atendimento de outro paciente também dá VISIT_NOT_FOUND',
+        ),
+        '409': error(
+          'O atendimento já foi finalizado e não muda mais (VISIT_FINISHED)',
         ),
         '422': invalidDates,
       },

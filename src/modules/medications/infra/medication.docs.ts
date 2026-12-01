@@ -61,6 +61,9 @@ export const medicationPaths: ZodOpenApiPathsObject = {
         '400': badRequest,
         '401': unauthorized,
         '404': visitNotFound,
+        '409': error(
+          'O atendimento já foi finalizado e não muda mais (VISIT_FINISHED)',
+        ),
         '422': invalidDates,
       },
     },
@@ -107,13 +110,16 @@ export const medicationPaths: ZodOpenApiPathsObject = {
       operationId: 'deleteMedication',
       summary: 'Apaga uma medicação (soft delete)',
       description:
-        'A medicação some do app e do compartilhamento. Fica no banco (soft delete).',
+        'A medicação some do app e do compartilhamento. Fica no banco (soft delete). Só sai a medicação de um atendimento em andamento.',
       requestParams: { path: z.object({ medicationId: uuid }) },
       responses: {
         '204': { description: 'Medicação apagada' },
         '401': unauthorized,
         '404': error(
           'Medicação não existe, é de outro usuário ou já foi apagada (MEDICATION_NOT_FOUND)',
+        ),
+        '409': error(
+          'O atendimento já foi finalizado e não muda mais (VISIT_FINISHED)',
         ),
       },
     },
@@ -133,6 +139,9 @@ export const medicationPaths: ZodOpenApiPathsObject = {
         '401': unauthorized,
         '404': error(
           'Medicação não existe ou é de outro usuário (MEDICATION_NOT_FOUND)',
+        ),
+        '409': error(
+          'O atendimento já foi finalizado e não muda mais (VISIT_FINISHED)',
         ),
         '422': invalidDates,
       },

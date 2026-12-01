@@ -74,7 +74,7 @@ export class PrismaMedicationRepository implements MedicationRepository {
   ): Promise<MedicationVisit | null> {
     return this.prisma.visit.findFirst({
       where: { id: visitId, userId, ...LIVE_VISIT },
-      select: { id: true, visitedAt: true },
+      select: { id: true, visitedAt: true, finishedAt: true },
     })
   }
 
