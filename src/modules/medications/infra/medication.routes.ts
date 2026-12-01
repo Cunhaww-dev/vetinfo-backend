@@ -8,11 +8,13 @@ import { RegisterMedication } from '../application/register-medication.usecase.t
 import { UpdateMedication } from '../application/update-medication.usecase.ts'
 import {
   registerMedicationSchema,
+  stopMedicationSchema,
   updateMedicationSchema,
 } from '../medication.schema.ts'
 import { MedicationController } from './medication.controller.ts'
 import { PrismaMedicationRepository } from './prisma-medication.repository.ts'
 import { DeleteMedication } from '../application/delete-medication.usecase.ts'
+import { StopMedication } from '../application/stop-medication.usecase.ts'
 
 const medicationRepository = new PrismaMedicationRepository(prisma)
 
@@ -22,6 +24,7 @@ const controller = new MedicationController(
   new ListPatientMedications(medicationRepository),
   new UpdateMedication(medicationRepository),
   new DeleteMedication(medicationRepository),
+  new StopMedication(medicationRepository),
 )
 
 export const medicationRouter = Router()
@@ -52,4 +55,10 @@ medicationRouter.delete(
   '/medications/:medicationId',
   ensureAuthenticated,
   controller.remove,
+)
+medicationRouter.post(
+  '/medications/:medicationId/stop',
+  ensureAuthenticated,
+  validateBody(stopMedicationSchema),
+  controller.stop,
 )
