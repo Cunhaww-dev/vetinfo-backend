@@ -26,6 +26,9 @@ model User {
   type              UserType
   crmv              String?
   crmvActivatedAt   DateTime?          @map("crmv_activated_at")
+  // Quando a pessoa escolheu entre estudante e profissional. null = conta criada
+  // pelo Google, que ainda não passou pelo primeiro acesso.
+  typeConfirmedAt   DateTime?          @map("type_confirmed_at")
   // O perfil que o próprio vet edita. Tudo opcional, menos o nome.
   phone             String?
   clinic            String?

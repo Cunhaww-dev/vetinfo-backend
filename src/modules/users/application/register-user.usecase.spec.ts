@@ -23,7 +23,10 @@ const input = {
 
 describe('RegisterUser', () => {
   it('cria o usuário pelo provider, com o e-mail normalizado', async () => {
-    const provider: AuthProvider = { signUp: async (user) => right(user) }
+    const provider: AuthProvider = {
+      signUp: async (user) => right(user),
+      setPassword: async () => right(undefined),
+    }
 
     const result = await new RegisterUser(emptyUsers, provider).execute(input)
 
@@ -35,6 +38,7 @@ describe('RegisterUser', () => {
   // acusa o segundo. Antes isso dava 500.
   it('e-mail que entrou no banco no meio do caminho vira EMAIL_ALREADY_IN_USE', async () => {
     const provider: AuthProvider = {
+      setPassword: async () => right(undefined),
       signUp: async (user) => left(new EmailAlreadyInUse(user.email)),
     }
 
@@ -46,6 +50,7 @@ describe('RegisterUser', () => {
   it('CRMV fora do formato nem chega ao provider', async () => {
     let called = false
     const provider: AuthProvider = {
+      setPassword: async () => right(undefined),
       signUp: async (user) => {
         called = true
         return right(user)

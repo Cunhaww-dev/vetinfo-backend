@@ -3,6 +3,7 @@ import { type Either, left, right } from '../../../shared/either/either.ts'
 import { auth } from '../../../shared/auth/auth.ts'
 import type { AuthProvider } from '../domain/auth-provider.ts'
 import { EmailAlreadyInUse } from '../domain/errors/email-already-in-use.ts'
+import { PasswordAlreadySet } from '../domain/errors/password-already-set.ts'
 import { User } from '../domain/user-entity.ts'
 
 // Dois cadastros ao mesmo tempo com o mesmo e-mail passam pela checagem do use case.
@@ -62,8 +63,32 @@ export class BetterAuthProvider implements AuthProvider {
         crmv: created.crmv ?? null,
         createdAt: created.createdAt,
         crmvActivatedAt: created.crmvActivatedAt ?? null,
+        typeConfirmedAt: created.typeConfirmedAt ?? null,
       }),
     )
+  }
+
+  // O mesmo que o setPassword da lib faz por dentro. A lib só deixa chamar ele
+  // com os headers da sessão; aqui o ensureAuthenticated já conferiu a sessão.
+  async setPassword(
+    userId: string,
+    password: string,
+  ): Promise<Either<PasswordAlreadySet, void>> {
+    const { internalAdapter, password: hasher } = await auth.$context
+    const account = await internalAdapter.findCredentialAccount(userId)
+    if (account?.password) return left(new PasswordAlreadySet())
+
+    const hash = await hasher.hash(password)
+    if (account)
+      await internalAdapter.updateAccount(account.id, { password: hash })
+    else
+      await internalAdapter.linkAccount({
+        userId,
+        providerId: 'credential',
+        accountId: userId,
+        password: hash,
+      })
+    return right(undefined)
   }
 }
 
