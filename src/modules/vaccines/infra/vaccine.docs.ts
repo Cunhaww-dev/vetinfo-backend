@@ -60,7 +60,7 @@ export const vaccinePaths: ZodOpenApiPathsObject = {
       operationId: 'registerVaccine',
       summary: 'Registra uma vacina no paciente',
       description:
-        'O `visitId` é opcional: vacina de histórico antigo entra sem atendimento. Sem `appliedAt`, vale o dia do atendimento, ou hoje.',
+        'O `visitId` é opcional: vacina de histórico antigo entra sem atendimento. Sem `appliedAt`, vale o dia do atendimento, ou hoje. O atendimento precisa estar em andamento. A vacina nunca é apagada, só editada.',
       requestParams: patientParams,
       requestBody: {
         content: { 'application/json': { schema: registerVaccineSchema } },
@@ -71,6 +71,9 @@ export const vaccinePaths: ZodOpenApiPathsObject = {
         '401': unauthorized,
         '404': error(
           'Paciente (PATIENT_NOT_FOUND) ou atendimento (VISIT_NOT_FOUND) não existe. Atendimento de outro paciente também dá VISIT_NOT_FOUND',
+        ),
+        '409': error(
+          'O atendimento já foi finalizado e não muda mais (VISIT_FINISHED)',
         ),
         '422': invalidDates,
       },
@@ -120,24 +123,6 @@ export const vaccinePaths: ZodOpenApiPathsObject = {
     },
   },
   '/vaccines/{vaccineId}': {
-    delete: {
-      tags: ['Vaccines'],
-      operationId: 'deleteVaccine',
-      summary: 'Apaga uma vacina (soft delete)',
-      description:
-        'A vacina some do app, do lembrete e do compartilhamento. Fica no banco (soft delete). A vacina de um atendimento finalizado não pode ser apagada.',
-      requestParams: { path: z.object({ vaccineId: uuid }) },
-      responses: {
-        '204': { description: 'Vacina apagada' },
-        '401': unauthorized,
-        '404': error(
-          'Vacina não existe, é de outro usuário ou já foi apagada (VACCINE_NOT_FOUND)',
-        ),
-        '409': error(
-          'A vacina é de um atendimento finalizado e não pode ser apagada (VACCINE_IN_FINISHED_VISIT)',
-        ),
-      },
-    },
     patch: {
       tags: ['Vaccines'],
       operationId: 'updateVaccine',

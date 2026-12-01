@@ -109,15 +109,6 @@ export class PrismaVaccineRepository implements VaccineRepository {
       }))
   }
 
-  // Soft delete: marca a data. false = não existe, é de outro usuário ou já foi apagado
-  async softDelete(id: string, userId: string): Promise<boolean> {
-    const { count } = await this.prisma.vaccine.updateMany({
-      where: { id, userId, ...LIVE_VACCINE },
-      data: { deletedAt: new Date() },
-    })
-    return count > 0
-  }
-
   async findPatient(
     patientId: string,
     userId: string,

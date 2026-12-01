@@ -1,6 +1,7 @@
 import { type Either, left, right } from '../../../shared/either/either.ts'
 import type { DomainError } from '../../../shared/errors/domain-error.ts'
 import { PatientNotFound } from '../../patients/domain/errors/patient-not-found.ts'
+import { VisitFinished } from '../../visits/domain/errors/visit-finished.ts'
 import { VisitNotFound } from '../../visits/domain/errors/visit-not-found.ts'
 import { Vaccine } from '../domain/vaccine-entity.ts'
 import type { VaccineRepository } from '../domain/vaccine-repository.ts'
@@ -37,6 +38,7 @@ export class RegisterVaccine {
       const visit = await this.vaccines.findVisit(input.visitId, input.userId)
       if (!visit || visit.patientId !== patient.id)
         return left(new VisitNotFound(input.visitId))
+      if (visit.finishedAt) return left(new VisitFinished())
       visitedAt = visit.visitedAt
     }
 
