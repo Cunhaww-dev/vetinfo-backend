@@ -3,6 +3,7 @@ import type { AuthLocals } from '../../../shared/http/ensure-authenticated.middl
 import type { ListPatientMedications } from '../application/list-patient-medications.usecase.ts'
 import type { ListVisitMedications } from '../application/list-visit-medications.usecase.ts'
 import type { RegisterMedication } from '../application/register-medication.usecase.ts'
+import type { StopMedication } from '../application/stop-medication.usecase.ts'
 import type { UpdateMedication } from '../application/update-medication.usecase.ts'
 import type { Medication } from '../domain/medication-entity.ts'
 import { patientMedicationsQuerySchema } from '../medication.schema.ts'
@@ -31,6 +32,7 @@ function toHttp(medication: Medication) {
     startDate: toDay(medication.startDate),
     endDate: medication.endDate ? toDay(medication.endDate) : null,
     continuousUse: medication.continuousUse,
+    stoppedAt: medication.stoppedAt ? toDay(medication.stoppedAt) : null,
     active: medication.active,
     notes: medication.notes,
     createdAt: medication.createdAt.toISOString(),
@@ -44,6 +46,7 @@ export class MedicationController {
     private readonly listPatientMedications: ListPatientMedications,
     private readonly updateMedication: UpdateMedication,
     private readonly deleteMedication: DeleteMedication,
+    private readonly stopMedication: StopMedication,
   ) {}
 
   register = async (
@@ -101,6 +104,20 @@ export class MedicationController {
       endDate: toDate(req.body.endDate),
       userId: res.locals.userId,
       medicationId: req.params.medicationId,
+    })
+    if (result.isLeft()) throw result.value
+
+    return res.status(200).json(toHttp(result.value))
+  }
+
+  stop = async (
+    req: Request<MedicationParams>,
+    res: Response<unknown, AuthLocals>,
+  ) => {
+    const result = await this.stopMedication.execute({
+      userId: res.locals.userId,
+      medicationId: req.params.medicationId,
+      stoppedAt: toDate(req.body.stoppedAt) ?? undefined,
     })
     if (result.isLeft()) throw result.value
 

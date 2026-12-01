@@ -291,6 +291,8 @@ model Medication {
   startDate     DateTime        @map("start_date") @db.Date
   endDate       DateTime?       @map("end_date") @db.Date
   continuousUse Boolean         @default(false) @map("continuous_use")
+  // Uso contínuo encerrado: o dia em que parou. A prescrição não muda.
+  stoppedAt     DateTime?       @map("stopped_at") @db.Date
   notes         String?
   // Soft delete: o registro some do app, mas fica no banco (prontuário)
   deletedAt     DateTime?       @map("deleted_at")

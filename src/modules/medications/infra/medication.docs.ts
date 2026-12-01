@@ -11,6 +11,7 @@ import { MEDICATION_ROUTES } from '../domain/medication-entity.ts'
 import {
   patientMedicationsQuerySchema,
   registerMedicationSchema,
+  stopMedicationSchema,
   updateMedicationSchema,
 } from '../medication.schema.ts'
 
@@ -30,8 +31,13 @@ const medicationSchema = z
       .nullable()
       .meta({ example: '2026-11-26', description: 'null = sem término' }),
     continuousUse: z.boolean().meta({ description: 'Uso contínuo' }),
+    stoppedAt: z.iso.date().nullable().meta({
+      example: '2026-12-01',
+      description: 'O dia em que o uso contínuo foi encerrado. null = não foi',
+    }),
     active: z.boolean().meta({
-      description: 'Calculado: sem término, ou o término é hoje ou depois',
+      description:
+        'Calculado: não foi encerrada, e não tem término ou o término é hoje ou depois',
     }),
     notes: z.string().nullable(),
     createdAt: z.iso.datetime(),
@@ -128,7 +134,7 @@ export const medicationPaths: ZodOpenApiPathsObject = {
       operationId: 'updateMedication',
       summary: 'Muda uma medicação',
       description:
-        'Campo ausente não muda. `endDate` e `notes` aceitam `null`. Para encerrar a medicação, mande o `endDate`.',
+        'Campo ausente não muda. `endDate` e `notes` aceitam `null`. Para encerrar um uso contínuo, use `POST /medications/{medicationId}/stop`.',
       requestParams: { path: z.object({ medicationId: uuid }) },
       requestBody: {
         content: { 'application/json': { schema: updateMedicationSchema } },
@@ -144,6 +150,31 @@ export const medicationPaths: ZodOpenApiPathsObject = {
           'O atendimento já foi finalizado e não muda mais (VISIT_FINISHED)',
         ),
         '422': invalidDates,
+      },
+    },
+  },
+  '/medications/{medicationId}/stop': {
+    post: {
+      tags: ['Medications'],
+      operationId: 'stopMedication',
+      summary: 'Encerra o uso contínuo',
+      description:
+        'Grava o dia em que o paciente parou. A prescrição não muda. Funciona mesmo com o atendimento finalizado. Sem `stoppedAt`, vale hoje.',
+      requestParams: { path: z.object({ medicationId: uuid }) },
+      requestBody: {
+        content: { 'application/json': { schema: stopMedicationSchema } },
+      },
+      responses: {
+        '200': json('A medicação encerrada', medicationSchema),
+        '400': badRequest,
+        '401': unauthorized,
+        '404': error(
+          'Medicação não existe ou é de outro usuário (MEDICATION_NOT_FOUND)',
+        ),
+        '409': error('O uso já foi encerrado (MEDICATION_ALREADY_STOPPED)'),
+        '422': error(
+          'Não é de uso contínuo (MEDICATION_NOT_CONTINUOUS), ou a data é antes do início ou no futuro (INVALID_STOP_DATE)',
+        ),
       },
     },
   },

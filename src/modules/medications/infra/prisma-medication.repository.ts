@@ -104,6 +104,7 @@ export class PrismaMedicationRepository implements MedicationRepository {
       startDate: medication.startDate,
       endDate: medication.endDate,
       continuousUse: medication.continuousUse,
+      stoppedAt: medication.stoppedAt,
       notes: medication.notes,
     }
   }
@@ -120,6 +121,7 @@ export class PrismaMedicationRepository implements MedicationRepository {
       startDate: row.startDate,
       endDate: row.endDate,
       continuousUse: row.continuousUse,
+      stoppedAt: row.stoppedAt,
       notes: row.notes,
       createdAt: row.createdAt,
     })
