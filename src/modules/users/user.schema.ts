@@ -17,6 +17,14 @@ export const confirmTypeSchema = z.object({
   crmv: z.string().trim().min(1, 'CRMV is required').nullable(),
 })
 
+// Mesmo limite da lib (8 a 128): a senha nova passa pelo mesmo hash do cadastro
+export const setPasswordSchema = z.object({
+  newPassword: z
+    .string()
+    .min(8, 'Password must have at least 8 characters')
+    .max(128, 'Password must have at most 128 characters'),
+})
+
 export const activateCrmvSchema = z.object({
   crmv: z.string().trim().min(1, 'CRMV is required'),
 })

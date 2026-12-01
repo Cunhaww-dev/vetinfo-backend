@@ -11,6 +11,7 @@ import { MAX_SPECIALTIES, SPECIALTIES } from '../domain/specialties.ts'
 import {
   activateCrmvSchema,
   confirmTypeSchema,
+  setPasswordSchema,
   registerUserSchema,
   updateProfileSchema,
 } from '../user.schema.ts'
@@ -189,6 +190,24 @@ export const userPaths: ZodOpenApiPathsObject = {
         '401': unauthorized,
         '409': error('O tipo já foi escolhido (TYPE_ALREADY_CONFIRMED)'),
         '422': error('CRMV fora do formato (INVALID_CRMV_FORMAT)'),
+      },
+    },
+  },
+  '/users/me/password': {
+    post: {
+      tags: ['Users'],
+      operationId: 'setUserPassword',
+      summary: 'Cria a primeira senha (conta do Google)',
+      description:
+        'Para quem entrou pelo Google e ainda não tem senha. Não pede a senha atual. Depois disso, a pessoa entra com o Google ou com e-mail e senha. Para trocar uma senha que já existe, use `/api/auth/change-password`.',
+      requestBody: {
+        content: { 'application/json': { schema: setPasswordSchema } },
+      },
+      responses: {
+        '204': { description: 'Senha criada' },
+        '400': badRequest,
+        '401': unauthorized,
+        '409': error('A conta já tem senha (PASSWORD_ALREADY_SET)'),
       },
     },
   },

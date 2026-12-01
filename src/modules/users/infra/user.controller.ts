@@ -4,6 +4,7 @@ import type { GetUserProfile } from '../application/get-user-profile.usecase.ts'
 import type { RegisterUser } from '../application/register-user.usecase.ts'
 import type { ActivateCrmv } from '../application/activate-crmv.usecase.ts'
 import type { ConfirmUserType } from '../application/confirm-user-type.usecase.ts'
+import type { SetUserPassword } from '../application/set-user-password.usecase.ts'
 import type { ChangeUserPhoto } from '../application/change-user-photo.usecase.ts'
 import type { GetUserPhoto } from '../application/get-user-photo.usecase.ts'
 import type { RemoveUserPhoto } from '../application/remove-user-photo.usecase.ts'
@@ -40,7 +41,18 @@ export class UserController {
     private readonly getUserPhoto: GetUserPhoto,
     private readonly removeUserPhoto: RemoveUserPhoto,
     private readonly confirmUserType: ConfirmUserType,
+    private readonly setUserPassword: SetUserPassword,
   ) {}
+
+  setPassword = async (req: Request, res: Response<unknown, AuthLocals>) => {
+    const result = await this.setUserPassword.execute({
+      userId: res.locals.userId,
+      password: req.body.newPassword,
+    })
+    if (result.isLeft()) throw result.value
+
+    return res.status(204).send()
+  }
 
   confirmType = async (req: Request, res: Response<unknown, AuthLocals>) => {
     const result = await this.confirmUserType.execute({
