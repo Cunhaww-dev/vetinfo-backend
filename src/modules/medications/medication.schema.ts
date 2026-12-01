@@ -22,6 +22,14 @@ export const registerMedicationSchema = z.object({
 // Tudo opcional: campo ausente não muda. endDate e notes aceitam null (apagar).
 export const updateMedicationSchema = z.object(fields).partial()
 
+// Sem a data, o uso termina hoje
+export const stopMedicationSchema = z.object({
+  stoppedAt: z.iso
+    .date('Stop date must be YYYY-MM-DD')
+    .optional()
+    .meta({ description: 'O dia em que parou. Sem ele, vale hoje' }),
+})
+
 // ?active=true mostra só as medicações ativas
 export const patientMedicationsQuerySchema = z.object({
   active: z

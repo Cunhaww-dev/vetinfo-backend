@@ -12,7 +12,6 @@ import { UpdateVisit } from '../application/update-visit.usecase.ts'
 import { registerVisitSchema, updateVisitSchema } from '../visit.schema.ts'
 import { PrismaVisitRepository } from './prisma-visit.repository.ts'
 import { VisitController } from './visit.controller.ts'
-import { DeleteVisit } from '../application/delete-visit.usecase.ts'
 import { SearchVisits } from '../application/search-visits.usecase.ts'
 import { FinishVisit } from '../application/finish-visit.usecase.ts'
 
@@ -26,7 +25,6 @@ const controller = new VisitController(
   new UpdateVisit(visitRepository),
   new GetLatestVitalSigns(visitRepository),
   new ListRecentPatients(visitRepository),
-  new DeleteVisit(visitRepository),
   new SearchVisits(visitRepository),
   new FinishVisit(visitRepository),
 )
@@ -65,7 +63,6 @@ visitRouter.patch(
   validateBody(updateVisitSchema),
   controller.update,
 )
-visitRouter.delete('/visits/:visitId', ensureAuthenticated, controller.remove)
 visitRouter.post(
   '/visits/:visitId/finish',
   ensureAuthenticated,

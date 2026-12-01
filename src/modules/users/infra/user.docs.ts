@@ -7,7 +7,12 @@ import {
   unauthorized,
   uuid,
 } from '../../../shared/docs/responses.ts'
-import { activateCrmvSchema, registerUserSchema } from '../user.schema.ts'
+import { MAX_SPECIALTIES, SPECIALTIES } from '../domain/specialties.ts'
+import {
+  activateCrmvSchema,
+  registerUserSchema,
+  updateProfileSchema,
+} from '../user.schema.ts'
 
 const userSchema = z
   .object({
@@ -16,8 +21,33 @@ const userSchema = z
     email: z.email().meta({ example: 'joao@test.com' }),
     type: z.enum(['professional', 'student']),
     crmv: z.string().nullable().meta({ example: 'RJ54321' }),
+    crmvActivatedAt: z.iso.datetime().nullable().meta({
+      description: 'Quando o CRMV foi validado. null = estudante',
+    }),
+    phone: z.string().nullable().meta({ example: '21999990000' }),
+    clinic: z.string().nullable().meta({ example: 'Clínica Patas' }),
+    city: z.string().nullable().meta({ example: 'Niterói' }),
+    state: z.string().nullable().meta({ example: 'RJ' }),
+    specialties: z.array(z.enum(SPECIALTIES)).meta({
+      example: ['small-animals', 'wild-and-exotic'],
+      description: `Áreas de atuação, até ${MAX_SPECIALTIES}`,
+    }),
+    bio: z.string().nullable(),
+    photoUrl: z.string().nullable().meta({
+      example: '/users/me/photo?v=1f2e3d',
+      description: 'Rota da foto (pede a sessão). null = sem foto',
+    }),
+    createdAt: z.iso.datetime().meta({ description: 'Data do cadastro' }),
   })
   .meta({ id: 'User' })
+
+const photoBody = {
+  content: {
+    'multipart/form-data': {
+      schema: z.object({ file: z.string().meta({ format: 'binary' }) }),
+    },
+  },
+}
 
 const signInSchema = z.object({
   email: z.email().meta({ example: 'joao@test.com' }),
@@ -53,6 +83,68 @@ export const userPaths: ZodOpenApiPathsObject = {
       summary: 'Perfil do usuário logado',
       responses: {
         '200': json('O usuário', userSchema),
+        '401': unauthorized,
+      },
+    },
+    patch: {
+      tags: ['Users'],
+      operationId: 'updateProfile',
+      summary: 'O usuário edita o próprio perfil',
+      description:
+        'Só os campos enviados mudam. `null` ou `""` apaga o campo (menos o nome).\n\n' +
+        'O e-mail, o tipo e o CRMV não mudam por aqui: um campo fora da lista dá 400. ' +
+        'O CRMV validado não muda mais. O estudante vira profissional por `PATCH /users/me/crmv`.',
+      requestBody: {
+        content: { 'application/json': { schema: updateProfileSchema } },
+      },
+      responses: {
+        '200': json('O usuário atualizado', userSchema),
+        '400': badRequest,
+        '401': unauthorized,
+        '422': error(
+          'Nome curto ou UF que não existe (INVALID_PROFILE), ou telefone inválido (INVALID_PHONE)',
+        ),
+      },
+    },
+  },
+  '/users/me/photo': {
+    put: {
+      tags: ['Users'],
+      operationId: 'changeUserPhoto',
+      summary: 'Envia ou troca a foto do usuário',
+      description:
+        'Corpo em `multipart/form-data`, com a imagem no campo `file`. JPEG, PNG ou WEBP, até 5 MB. A foto antiga é apagada.',
+      requestBody: photoBody,
+      responses: {
+        '200': json('O usuário com o photoUrl novo', userSchema),
+        '400': error('Sem arquivo no campo file (FILE_REQUIRED)'),
+        '401': unauthorized,
+        '413': error('Imagem maior que 5 MB (FILE_TOO_LARGE)'),
+        '422': error('Não é JPEG, PNG nem WEBP (INVALID_PHOTO_TYPE)'),
+      },
+    },
+    get: {
+      tags: ['Users'],
+      operationId: 'getUserPhoto',
+      summary: 'Mostra a foto do usuário',
+      responses: {
+        '200': {
+          description: 'A imagem',
+          content: {
+            'image/*': { schema: z.string().meta({ format: 'binary' }) },
+          },
+        },
+        '401': unauthorized,
+        '404': error('O usuário não tem foto (PHOTO_NOT_FOUND)'),
+      },
+    },
+    delete: {
+      tags: ['Users'],
+      operationId: 'removeUserPhoto',
+      summary: 'Tira a foto do usuário',
+      description: 'Sem foto, responde 200 do mesmo jeito.',
+      responses: {
+        '200': json('O usuário sem foto', userSchema),
         '401': unauthorized,
       },
     },

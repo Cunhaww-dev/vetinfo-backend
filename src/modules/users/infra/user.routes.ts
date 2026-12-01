@@ -3,7 +3,18 @@ import { prisma } from '../../../shared/prisma/client.ts'
 import { ensureAuthenticated } from '../../../shared/http/ensure-authenticated.middleware.ts'
 import { validateBody } from '../../../shared/http/validate-body.middleware.ts'
 import { GetUserProfile } from '../application/get-user-profile.usecase.ts'
-import { activateCrmvSchema, registerUserSchema } from '../user.schema.ts'
+import { uploadFile } from '../../../shared/http/upload-file.middleware.ts'
+import { fileStorage } from '../../../shared/storage/storage.ts'
+import { MAX_PHOTO_SIZE_MB } from '../../patients/infra/patient.routes.ts'
+import { ChangeUserPhoto } from '../application/change-user-photo.usecase.ts'
+import { GetUserPhoto } from '../application/get-user-photo.usecase.ts'
+import { RemoveUserPhoto } from '../application/remove-user-photo.usecase.ts'
+import { UpdateUserProfile } from '../application/update-user-profile.usecase.ts'
+import {
+  activateCrmvSchema,
+  registerUserSchema,
+  updateProfileSchema,
+} from '../user.schema.ts'
 import { RegisterUser } from '../application/register-user.usecase.ts'
 import { ActivateCrmv } from '../application/activate-crmv.usecase.ts'
 import { BetterAuthProvider } from './better-auth-provider.ts'
@@ -17,6 +28,10 @@ const controller = new UserController(
   new RegisterUser(userRepository, authProvider),
   new GetUserProfile(userRepository),
   new ActivateCrmv(userRepository),
+  new UpdateUserProfile(userRepository),
+  new ChangeUserPhoto(userRepository, fileStorage),
+  new GetUserPhoto(userRepository, fileStorage),
+  new RemoveUserPhoto(userRepository, fileStorage),
 )
 
 export const userRouter = Router()
@@ -24,6 +39,26 @@ export const userRouter = Router()
 userRouter.post('/users', validateBody(registerUserSchema), controller.register)
 
 userRouter.get('/users/me', ensureAuthenticated, controller.me)
+
+userRouter.patch(
+  '/users/me',
+  ensureAuthenticated,
+  validateBody(updateProfileSchema),
+  controller.updateProfile,
+)
+
+userRouter.put(
+  '/users/me/photo',
+  ensureAuthenticated,
+  uploadFile(MAX_PHOTO_SIZE_MB),
+  controller.changePhoto,
+)
+userRouter.get('/users/me/photo', ensureAuthenticated, controller.photo)
+userRouter.delete(
+  '/users/me/photo',
+  ensureAuthenticated,
+  controller.removePhoto,
+)
 
 userRouter.patch(
   '/users/me/crmv',

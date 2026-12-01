@@ -5,6 +5,7 @@ import type { BodyConditionScale } from '../../catalog/domain/body-condition-sca
 import type { UserType } from '../../users/domain/user-entity.ts'
 import { InvalidVisitDate } from './errors/invalid-visit-date.ts'
 import { VaccinationVisitHasNoSoap } from './errors/vaccination-visit-has-no-soap.ts'
+import { VisitFinished } from './errors/visit-finished.ts'
 import { VisitBeforeBirth } from './errors/visit-before-birth.ts'
 import { Soap, type SoapInput } from './soap.ts'
 import type { VisitPatient } from './visit-repository.ts'
@@ -110,6 +111,8 @@ export class Visit {
     changes: UpdateVisitInput,
     patient: VisitPatient,
   ): Either<DomainError, Visit> {
+    if (this.finishedAt) return left(new VisitFinished())
+
     const patientBirthDate = patient.birthDate
     const visitedAt = changes.visitedAt ?? this.visitedAt
     if (isInTheFuture(visitedAt)) return left(new InvalidVisitDate())

@@ -60,3 +60,85 @@ describe('User.activateCrmv', () => {
     expect(result.value).toMatchObject({ code: 'CRMV_ALREADY_ACTIVATED' })
   })
 })
+
+describe('User.updateProfile', () => {
+  it('muda o nome e o perfil, com o telefone só em números e a UF em maiúscula', () => {
+    const result = student().updateProfile({
+      name: ' Ana Souza ',
+      phone: '(21) 99999-0000',
+      clinic: 'Clínica Patas',
+      city: 'Niterói',
+      state: 'rj',
+    })
+
+    expect(result.isRight()).toBe(true)
+    const user = result.value as User
+    expect(user.name).toBe('Ana Souza')
+    expect(user.profile).toMatchObject({
+      phone: '21999990000',
+      clinic: 'Clínica Patas',
+      city: 'Niterói',
+      state: 'RJ',
+    })
+  })
+
+  it('mantém o que não foi enviado e apaga o que veio vazio', () => {
+    const user = student().updateProfile({ clinic: 'Patas', bio: 'Oi' })
+      .value as User
+
+    const updated = user.updateProfile({ bio: '  ' }).value as User
+
+    expect(updated.profile.clinic).toBe('Patas')
+    expect(updated.profile.bio).toBeNull()
+  })
+
+  it('não mexe no e-mail, no tipo nem no CRMV', () => {
+    const professional = student().activateCrmv('SP12345').value as User
+
+    const user = professional.updateProfile({ name: 'Ana B' }).value as User
+
+    expect(user.email).toBe('ana@test.com')
+    expect(user.type).toBe('professional')
+    expect(user.crmv).toBe('SP12345')
+  })
+
+  it('recusa nome curto, telefone sem DDD e UF que não existe', () => {
+    expect(student().updateProfile({ name: 'An' }).value).toMatchObject({
+      code: 'INVALID_PROFILE',
+    })
+    expect(student().updateProfile({ phone: '999990000' }).value).toMatchObject(
+      { code: 'INVALID_PHONE' },
+    )
+    expect(student().updateProfile({ state: 'XX' }).value).toMatchObject({
+      code: 'INVALID_PROFILE',
+    })
+  })
+})
+
+describe('User.updateProfile, áreas de atuação', () => {
+  it('guarda as áreas da lista, sem repetir', () => {
+    const user = student().updateProfile({
+      specialties: ['wild-and-exotic', 'birds', 'birds'],
+    }).value as User
+
+    expect(user.profile.specialties).toEqual(['wild-and-exotic', 'birds'])
+  })
+
+  it('recusa área fora da lista e mais de 5 áreas', () => {
+    expect(
+      student().updateProfile({ specialties: ['astrologia'] }).value,
+    ).toMatchObject({ code: 'INVALID_PROFILE' })
+    expect(
+      student().updateProfile({
+        specialties: [
+          'surgery',
+          'cardiology',
+          'dermatology',
+          'oncology',
+          'neurology',
+          'nutrition',
+        ],
+      }).value,
+    ).toMatchObject({ code: 'INVALID_PROFILE' })
+  })
+})

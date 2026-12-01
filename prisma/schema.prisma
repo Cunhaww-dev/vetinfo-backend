@@ -18,26 +18,35 @@ enum UserType {
 }
 
 model User {
-  id              String            @id @default(uuid())
-  name            String
-  email           String            @unique
-  emailVerified   Boolean           @default(false) @map("email_verified")
-  image           String?
-  type            UserType
-  crmv            String?
-  crmvActivatedAt DateTime?         @map("crmv_activated_at")
-  createdAt       DateTime          @default(now()) @map("created_at")
-  updatedAt       DateTime          @updatedAt @map("updated_at")
-  sessions        Session[]
-  accounts        Account[]
-  guardians       Guardian[]
-  patients        Patient[]
-  visits          Visit[]
-  medications     Medication[]
-  vaccines        Vaccine[]
-  attachments     Attachment[]
-  consents        GuardianConsent[]
-  shares          Share[]
+  id                String             @id @default(uuid())
+  name              String
+  email             String             @unique
+  emailVerified     Boolean            @default(false) @map("email_verified")
+  image             String?
+  type              UserType
+  crmv              String?
+  crmvActivatedAt   DateTime?          @map("crmv_activated_at")
+  // O perfil que o próprio vet edita. Tudo opcional, menos o nome.
+  phone             String?
+  clinic            String?
+  city              String?
+  state             String?
+  specialties       String[]           @default([])
+  bio               String?
+  photoKey          String?            @map("photo_key")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  sessions          Session[]
+  accounts          Account[]
+  guardians         Guardian[]
+  patients          Patient[]
+  visits            Visit[]
+  medications       Medication[]
+  vaccines          Vaccine[]
+  attachments       Attachment[]
+  consents          GuardianConsent[]
+  shares            Share[]
+  notificationReads NotificationRead[]
 
   @@map("users")
 }
@@ -282,6 +291,8 @@ model Medication {
   startDate     DateTime        @map("start_date") @db.Date
   endDate       DateTime?       @map("end_date") @db.Date
   continuousUse Boolean         @default(false) @map("continuous_use")
+  // Uso contínuo encerrado: o dia em que parou. A prescrição não muda.
+  stoppedAt     DateTime?       @map("stopped_at") @db.Date
   notes         String?
   // Soft delete: o registro some do app, mas fica no banco (prontuário)
   deletedAt     DateTime?       @map("deleted_at")
@@ -423,4 +434,16 @@ model ShareUse {
 
   @@index([shareId])
   @@map("share_uses")
+}
+
+// O que o vet já leu nas notificações. A notificação não é guardada: ela nasce
+// dos dados (ex.: dose de vacina perto). Aqui fica só a chave de cada uma já lida.
+model NotificationRead {
+  userId String   @map("user_id")
+  key    String
+  readAt DateTime @default(now()) @map("read_at")
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, key])
+  @@map("notification_reads")
 }

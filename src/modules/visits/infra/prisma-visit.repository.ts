@@ -223,15 +223,6 @@ export class PrismaVisitRepository implements VisitRepository {
     })
   }
 
-  // Soft delete: o atendimento some, e com ele as medicações, vacinas e anexos dele
-  async softDelete(id: string, userId: string): Promise<boolean> {
-    const { count } = await this.prisma.visit.updateMany({
-      where: { id, userId, ...LIVE_VISIT },
-      data: { deletedAt: new Date() },
-    })
-    return count > 0
-  }
-
   async patientExists(patientId: string, userId: string): Promise<boolean> {
     const count = await this.prisma.patient.count({
       where: { id: patientId, userId, ...LIVE },
