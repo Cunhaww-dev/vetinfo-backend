@@ -4,6 +4,7 @@ import { prismaAdapter } from 'better-auth/adapters/prisma'
 import { prisma } from '../prisma/client.ts'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { lastLoginMethod } from 'better-auth/plugins'
+import { importGooglePhoto } from '../../modules/users/infra/import-google-photo.ts'
 
 type WithToken = { token?: unknown }
 
@@ -95,6 +96,25 @@ export const auth = betterAuth({
 
     // Só nas chamadas HTTP. O ensureAuthenticated chama o getSession por dentro, sem request.
     after: createAuthMiddleware(async (ctx) => {
+      // Conta nova do Google (ainda no primeiro acesso, sem foto): traz a foto dela.
+      // Só aqui o usuário já está salvo no banco. Quem tirou a foto depois não recebe de novo.
+      if (ctx.path.startsWith('/callback/')) {
+        const user = ctx.context.newSession?.user as
+          | { id: string; image?: string | null; typeConfirmedAt?: Date | null }
+          | undefined
+        const photoKey = user
+          ? (
+              await prisma.user.findUnique({
+                where: { id: user.id },
+                select: { photoKey: true },
+              })
+            )?.photoKey
+          : undefined
+        if (user?.image && !user.typeConfirmedAt && photoKey === null)
+          await importGooglePhoto(user.id, user.image)
+        return
+      }
+
       if (!ctx.request || !ROUTES_WITH_TOKEN.includes(ctx.path)) return
 
       const body = ctx.context.returned
