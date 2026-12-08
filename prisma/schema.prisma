@@ -50,6 +50,8 @@ model User {
   consents          GuardianConsent[]
   shares            Share[]
   notificationReads NotificationRead[]
+  patientAccesses   PatientAccess[]    @relation("PatientAccessUser")
+  accessesGranted   PatientAccess[]    @relation("PatientAccessGrantedBy")
 
   @@map("users")
 }
@@ -178,6 +180,7 @@ model GuardianAddress {
   @@map("guardian_addresses")
 }
 
+// O userId é quem cadastrou. Quem vê o pet está no patient_accesses.
 model Patient {
   id         String            @id @default(uuid())
   userId     String            @map("user_id")
@@ -201,12 +204,32 @@ model Patient {
   vaccines   Vaccine[]
   consents   GuardianConsent[]
   shareItems ShareItem[]
+  accesses   PatientAccess[]
 
   // O microchip é único entre os pacientes vivos de um usuário: o mesmo animal pode
   // ter cadastro em 2 clínicas. Índice parcial (WHERE deleted_at IS NULL), na migration.
   @@index([userId])
   @@index([guardianId])
   @@map("patients")
+}
+
+// Quem pode ver o pet. Ver não é editar: o atendimento, a medicação, a vacina
+// e o anexo só mudam pelo autor. Tirar o acesso só preenche o revokedAt.
+// Só um acesso ativo por pet e usuário: índice parcial (WHERE revoked_at IS NULL), na migration.
+model PatientAccess {
+  id          String    @id @default(uuid())
+  patientId   String    @map("patient_id")
+  patient     Patient   @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  userId      String    @map("user_id")
+  user        User      @relation("PatientAccessUser", fields: [userId], references: [id], onDelete: Restrict)
+  grantedById String    @map("granted_by_id")
+  grantedBy   User      @relation("PatientAccessGrantedBy", fields: [grantedById], references: [id], onDelete: Restrict)
+  grantedAt   DateTime  @default(now()) @map("granted_at")
+  revokedAt   DateTime? @map("revoked_at")
+
+  @@index([userId])
+  @@index([patientId])
+  @@map("patient_accesses")
 }
 
 // Atendimento. O userId é o autor (criado_por do DER) e também o escopo.

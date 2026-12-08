@@ -5,6 +5,7 @@ import type {
 } from '../../../generated/prisma/client.ts'
 import { scaleFromRow } from '../../../shared/prisma/body-condition-scale.ts'
 import { LIVE } from '../../../shared/prisma/not-deleted.ts'
+import { livePatientOf } from '../../../shared/prisma/patient-access.ts'
 import { Patient, type PatientBreed } from '../domain/patient-entity.ts'
 import type { PatientRepository } from '../domain/patient-repository.ts'
 
@@ -33,6 +34,7 @@ const WITH_BREED = { breed: { select: BREED_FIELDS } }
 export class PrismaPatientRepository implements PatientRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
+  // Quem cadastra ganha o primeiro acesso, na mesma escrita
   async create(patient: Patient): Promise<void> {
     await this.prisma.patient.create({
       data: {
@@ -40,6 +42,13 @@ export class PrismaPatientRepository implements PatientRepository {
         id: patient.id,
         userId: patient.userId,
         createdAt: patient.createdAt, // a mesma data que a resposta mostra
+        accesses: {
+          create: {
+            userId: patient.userId,
+            grantedById: patient.userId,
+            grantedAt: patient.createdAt,
+          },
+        },
       },
     })
   }
@@ -53,7 +62,7 @@ export class PrismaPatientRepository implements PatientRepository {
 
   async findById(id: string, userId: string): Promise<Patient | null> {
     const row = await this.prisma.patient.findFirst({
-      where: { id, userId, ...LIVE },
+      where: { id, ...livePatientOf(userId) },
       include: WITH_BREED,
     })
     return row ? this.toDomain(row) : null
@@ -65,8 +74,7 @@ export class PrismaPatientRepository implements PatientRepository {
   ): Promise<Patient[]> {
     const rows = await this.prisma.patient.findMany({
       where: {
-        userId,
-        ...LIVE,
+        ...livePatientOf(userId),
         ...(filters.guardianId && { guardianId: filters.guardianId }),
       },
       include: WITH_BREED,
