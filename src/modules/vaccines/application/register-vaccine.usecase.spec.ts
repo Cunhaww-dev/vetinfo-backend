@@ -12,6 +12,7 @@ const setup = (finished: boolean) => {
     }),
     findVisit: async () => ({
       id: 'visit-1',
+      userId: 'vet-a', // o autor do atendimento
       patientId: 'thor',
       visitedAt: new Date('2026-11-01T10:00:00Z'),
       finishedAt: finished ? new Date('2026-11-01T11:00:00Z') : null,

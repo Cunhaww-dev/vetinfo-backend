@@ -9,12 +9,11 @@ import type {
   VaccineRepository,
   VaccineVisit,
 } from '../domain/vaccine-repository.ts'
+import { LIVE_VACCINE } from '../../../shared/prisma/not-deleted.ts'
 import {
-  LIVE,
-  LIVE_IN_VISIT,
-  LIVE_VISIT,
-  LIVE_VACCINE,
-} from '../../../shared/prisma/not-deleted.ts'
+  livePatientOf,
+  liveVisitOf,
+} from '../../../shared/prisma/patient-access.ts'
 
 // A mais nova primeiro. Com a mesma data, ganha a última cadastrada
 const NEWEST_FIRST = [
@@ -50,14 +49,14 @@ export class PrismaVaccineRepository implements VaccineRepository {
 
   async findById(id: string, userId: string): Promise<Vaccine | null> {
     const row = await this.prisma.vaccine.findFirst({
-      where: { id, userId, ...LIVE_VACCINE },
+      where: { id, ...LIVE_VACCINE, patient: livePatientOf(userId) },
     })
     return row ? this.toDomain(row) : null
   }
 
   async listByPatient(patientId: string, userId: string): Promise<Vaccine[]> {
     const rows = await this.prisma.vaccine.findMany({
-      where: { patientId, userId, ...LIVE_VACCINE },
+      where: { patientId, ...LIVE_VACCINE, patient: livePatientOf(userId) },
       orderBy: NEWEST_FIRST,
     })
     return rows.map((row) => this.toDomain(row))
@@ -65,7 +64,7 @@ export class PrismaVaccineRepository implements VaccineRepository {
 
   async listByVisit(visitId: string, userId: string): Promise<Vaccine[]> {
     const rows = await this.prisma.vaccine.findMany({
-      where: { visitId, userId, ...LIVE_IN_VISIT },
+      where: { visitId, deletedAt: null, visit: liveVisitOf(userId) },
       orderBy: NEWEST_FIRST,
     })
     return rows.map((row) => this.toDomain(row))
@@ -75,15 +74,20 @@ export class PrismaVaccineRepository implements VaccineRepository {
   // Ex.: V10 em jan com próxima dose em fev, e outra V10 em fev = a de jan já foi resolvida.
   async listDue(userId: string, until: Date): Promise<DueVaccine[]> {
     const candidates = await this.prisma.vaccine.findMany({
-      where: { userId, nextDoseAt: { not: null, lte: until }, ...LIVE_VACCINE },
+      where: {
+        userId,
+        nextDoseAt: { not: null, lte: until },
+        ...LIVE_VACCINE,
+        patient: livePatientOf(userId), // sem acesso ao pet, sem lembrete
+      },
       include: { patient: { select: { id: true, name: true } } },
       orderBy: { nextDoseAt: 'asc' },
     })
     if (candidates.length === 0) return []
 
+    // A dose seguinte pode ser de outro vet: ela também resolve o lembrete
     const history = await this.prisma.vaccine.findMany({
       where: {
-        userId,
         patientId: { in: [...new Set(candidates.map((c) => c.patientId))] },
         ...LIVE_VACCINE,
       },
@@ -114,7 +118,7 @@ export class PrismaVaccineRepository implements VaccineRepository {
     userId: string,
   ): Promise<VaccinePatient | null> {
     return this.prisma.patient.findFirst({
-      where: { id: patientId, userId, ...LIVE },
+      where: { id: patientId, ...livePatientOf(userId) },
       select: { id: true, birthDate: true },
     })
   }
@@ -124,8 +128,14 @@ export class PrismaVaccineRepository implements VaccineRepository {
     userId: string,
   ): Promise<VaccineVisit | null> {
     return this.prisma.visit.findFirst({
-      where: { id: visitId, userId, ...LIVE_VISIT },
-      select: { id: true, patientId: true, visitedAt: true, finishedAt: true },
+      where: { id: visitId, ...liveVisitOf(userId) },
+      select: {
+        id: true,
+        userId: true,
+        patientId: true,
+        visitedAt: true,
+        finishedAt: true,
+      },
     })
   }
 

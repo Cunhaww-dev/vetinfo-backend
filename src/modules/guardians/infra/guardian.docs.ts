@@ -6,6 +6,7 @@ import {
   json,
   unauthorized,
   uuid,
+  notTheAuthor,
 } from '../../../shared/docs/responses.ts'
 import {
   addressSchema,
@@ -119,6 +120,7 @@ export const guardianPaths: ZodOpenApiPathsObject = {
         '200': json('O tutor atualizado', guardianSchema),
         '400': badRequest,
         '401': unauthorized,
+        '403': notTheAuthor,
         '404': notFound,
         '409': cpfInUse,
         '422': invalidData,
@@ -134,6 +136,7 @@ export const guardianPaths: ZodOpenApiPathsObject = {
       responses: {
         '204': { description: 'Tutor apagado' },
         '401': unauthorized,
+        '403': notTheAuthor,
         '404': notFound,
         '409': error('O tutor ainda tem pacientes (GUARDIAN_HAS_PATIENTS)'),
       },
@@ -153,6 +156,7 @@ export const guardianPaths: ZodOpenApiPathsObject = {
         '200': json('O tutor com o endereço novo', guardianSchema),
         '400': badRequest,
         '401': unauthorized,
+        '403': notTheAuthor,
         '404': notFound,
         '422': invalidAddress,
       },

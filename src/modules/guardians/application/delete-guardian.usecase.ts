@@ -1,3 +1,4 @@
+import { NotTheAuthor } from '../../../shared/errors/not-the-author.ts'
 import { type Either, left, right } from '../../../shared/either/either.ts'
 import type { DomainError } from '../../../shared/errors/domain-error.ts'
 import { GuardianHasPatients } from '../domain/errors/guardian-has-patients.ts'
@@ -23,6 +24,8 @@ export class DeleteGuardian {
       input.userId,
     )
     if (!guardian) return left(new GuardianNotFound(input.guardianId))
+    // Ver o tutor de um pet não é editar: só quem cadastrou muda
+    if (guardian.userId !== input.userId) return left(new NotTheAuthor())
 
     const patients = await this.guardians.countPatients(guardian.id)
     if (patients > 0) return left(new GuardianHasPatients(patients))

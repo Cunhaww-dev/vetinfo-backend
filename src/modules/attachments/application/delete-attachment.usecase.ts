@@ -1,5 +1,6 @@
 import { type Either, left, right } from '../../../shared/either/either.ts'
 import type { DomainError } from '../../../shared/errors/domain-error.ts'
+import { NotTheAuthor } from '../../../shared/errors/not-the-author.ts'
 import { AttachmentNotFound } from '../domain/errors/attachment-not-found.ts'
 import type { AttachmentRepository } from '../domain/attachment-repository.ts'
 
@@ -16,6 +17,13 @@ export class DeleteAttachment {
   async execute(
     input: DeleteAttachmentInput,
   ): Promise<Either<DomainError, null>> {
+    const attachment = await this.attachments.findById(
+      input.attachmentId,
+      input.userId,
+    )
+    if (!attachment) return left(new AttachmentNotFound(input.attachmentId))
+    if (attachment.userId !== input.userId) return left(new NotTheAuthor())
+
     const deleted = await this.attachments.softDelete(
       input.attachmentId,
       input.userId,

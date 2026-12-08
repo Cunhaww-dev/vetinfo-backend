@@ -1,6 +1,7 @@
 import type { Guardian } from './guardian-entity.ts'
 
-// Toda busca recebe o userId. Um usuário nunca enxerga o tutor de outro.
+// Toda busca recebe o userId. O findById e o listByUser trazem o tutor que o usuário
+// cadastrou e o tutor de um pet que ele pode ver. O findByCpf olha só os dele.
 export interface GuardianRepository {
   create(guardian: Guardian): Promise<void>
   findById(id: string, userId: string): Promise<Guardian | null>

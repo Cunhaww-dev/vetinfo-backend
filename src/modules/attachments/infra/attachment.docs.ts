@@ -6,6 +6,7 @@ import {
   json,
   unauthorized,
   uuid,
+  notTheAuthor,
 } from '../../../shared/docs/responses.ts'
 
 const attachmentSchema = z
@@ -72,6 +73,7 @@ export const attachmentPaths: ZodOpenApiPathsObject = {
         '201': json('Anexo criado', attachmentSchema),
         '400': badRequest,
         '401': unauthorized,
+        '403': notTheAuthor,
         '404': error(
           'Atendimento (VISIT_NOT_FOUND) ou tipo de anexo (ATTACHMENT_TYPE_NOT_FOUND) não existe',
         ),
@@ -148,6 +150,7 @@ export const attachmentPaths: ZodOpenApiPathsObject = {
       responses: {
         '204': { description: 'Anexo apagado' },
         '401': unauthorized,
+        '403': notTheAuthor,
         '404': error(
           'Anexo não existe, é de outro usuário ou já foi apagado (ATTACHMENT_NOT_FOUND)',
         ),
