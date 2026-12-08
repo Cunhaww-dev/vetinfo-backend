@@ -56,7 +56,9 @@ export type VisitPatient = {
   bodyConditionScale: BodyConditionScale
 }
 
-// Toda busca recebe o userId. Um usuário nunca enxerga o atendimento de outro.
+// Toda busca recebe o userId. As buscas por id e por paciente trazem os atendimentos
+// de todos os autores, nos pets que o usuário pode ver. A lista de atendimentos
+// (search) e os recentes trazem só os que ele escreveu. Mudar é só para o autor.
 export interface VisitRepository {
   create(visit: Visit): Promise<void>
   update(visit: Visit): Promise<void>

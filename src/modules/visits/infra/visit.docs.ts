@@ -6,6 +6,7 @@ import {
   json,
   unauthorized,
   uuid,
+  notTheAuthor,
 } from '../../../shared/docs/responses.ts'
 import {
   recentPatientsQuerySchema,
@@ -237,6 +238,7 @@ export const visitPaths: ZodOpenApiPathsObject = {
       responses: {
         '200': json('O atendimento finalizado', visitSchema),
         '401': unauthorized,
+        '403': notTheAuthor,
         '404': visitNotFound,
         '422': vaccinationWithoutVaccine,
       },
@@ -268,6 +270,7 @@ export const visitPaths: ZodOpenApiPathsObject = {
         '200': json('O atendimento atualizado', visitSchema),
         '400': badRequest,
         '401': unauthorized,
+        '403': notTheAuthor,
         '404': visitNotFound,
         '409': error(
           'O atendimento já foi finalizado e não muda mais (VISIT_FINISHED)',

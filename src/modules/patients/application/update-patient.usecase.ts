@@ -40,10 +40,12 @@ export class UpdatePatient {
     const result = patient.update({ ...changes, breed: breed ?? undefined })
     if (result.isLeft()) return left(result.value)
 
+    // Qualquer vet com acesso edita o pet. O microchip não repete entre os pets
+    // de quem cadastrou, então a conferência usa o dono do cadastro.
     const { microchip } = result.value
     if (
       microchip &&
-      (await this.patients.microchipInUse(microchip, userId, patientId))
+      (await this.patients.microchipInUse(microchip, patient.userId, patientId))
     )
       return left(new MicrochipAlreadyInUse(microchip))
 

@@ -1,5 +1,6 @@
 import { type Either, left, right } from '../../../shared/either/either.ts'
 import type { DomainError } from '../../../shared/errors/domain-error.ts'
+import { NotTheAuthor } from '../../../shared/errors/not-the-author.ts'
 import type { FileStorage } from '../../../shared/storage/file-storage.ts'
 import { detectFileType } from '../../../shared/storage/file-type.ts'
 import { VisitNotFound } from '../../visits/domain/errors/visit-not-found.ts'
@@ -25,8 +26,12 @@ export class UploadAttachment {
   async execute(
     input: UploadAttachmentInput,
   ): Promise<Either<DomainError, Attachment>> {
-    if (!(await this.attachments.visitExists(input.visitId, input.userId)))
-      return left(new VisitNotFound(input.visitId))
+    const author = await this.attachments.findVisitAuthor(
+      input.visitId,
+      input.userId,
+    )
+    if (!author) return left(new VisitNotFound(input.visitId))
+    if (author !== input.userId) return left(new NotTheAuthor())
 
     if (!(await this.attachments.typeExists(input.typeId)))
       return left(new AttachmentTypeNotFound(input.typeId))

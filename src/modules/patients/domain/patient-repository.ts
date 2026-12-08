@@ -4,7 +4,8 @@ type ListPatientsFilters = {
   guardianId?: string | undefined
 }
 
-// Toda busca de paciente ou tutor recebe o userId. Um usuário nunca enxerga o dado de outro.
+// Toda busca recebe o userId. O findById e o listByUser trazem os pets que o
+// usuário pode ver (patient_accesses). O resto olha só o que ele cadastrou.
 export interface PatientRepository {
   create(patient: Patient): Promise<void>
   update(patient: Patient): Promise<void>
@@ -19,6 +20,6 @@ export interface PatientRepository {
     exceptId?: string,
   ): Promise<boolean>
   // Apaga o paciente e revoga os códigos ativos dele, juntos.
-  // false = não existe, é de outro usuário ou já foi apagado
+  // Só quem cadastrou apaga. false = não existe, é de outro usuário ou já foi apagado
   softDelete(id: string, userId: string): Promise<boolean>
 }

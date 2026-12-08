@@ -4,6 +4,7 @@ import type { Vaccine } from './vaccine-entity.ts'
 export type VaccinePatient = { id: string; birthDate: Date }
 export type VaccineVisit = {
   id: string
+  userId: string // o autor do atendimento
   patientId: string
   visitedAt: Date
   finishedAt: Date | null
@@ -17,7 +18,8 @@ export type DueVaccine = {
   patient: { id: string; name: string }
 }
 
-// Toda busca recebe o userId. Um usuário nunca enxerga a vacina de outro.
+// Toda busca recebe o userId. A leitura traz as vacinas de todos os autores, nos
+// pets que o usuário pode ver. O listDue traz só as dele. Mudar é só para o autor.
 export interface VaccineRepository {
   create(vaccine: Vaccine): Promise<void>
   update(vaccine: Vaccine): Promise<void>
