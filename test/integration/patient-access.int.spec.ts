@@ -162,6 +162,7 @@ describe('acesso ao pet', () => {
 
     const visit = await visits.findById(ids.visit, B)
     expect(visit?.userId).toBe(A) // o autor continua sendo o A
+    expect(visit?.author).toEqual({ name: 'Vet A', crmv: null })
     expect(await medications.listByPatient(ids.patient, B)).toHaveLength(1)
     expect(await vaccines.listByPatient(ids.patient, B)).toHaveLength(1)
     expect(await attachments.listByPatient(ids.patient, B)).toHaveLength(1)
