@@ -46,7 +46,7 @@ const patientSchema = z
 
 const changeValue = z.union([z.string(), z.boolean()]).nullable()
 
-const patientChangeSchema = z
+export const patientChangeSchema = z
   .object({
     id: uuid,
     changedAt: z.iso.datetime(),

@@ -13,9 +13,16 @@ import { ListMyPets } from '../application/list-my-pets.usecase.ts'
 import { RegisterMyPet } from '../application/register-my-pet.usecase.ts'
 import { RenameMyPet } from '../application/rename-my-pet.usecase.ts'
 import { registerMyPetSchema, renameMyPetSchema } from '../my-pet.schema.ts'
+import { DownloadMyPetAttachment } from '../application/download-my-pet-attachment.usecase.ts'
+import { GetMyPetRecord } from '../application/get-my-pet-record.usecase.ts'
+import { ListMyPetAccesses } from '../application/list-my-pet-accesses.usecase.ts'
+import { ListMyPetChanges } from '../application/list-my-pet-changes.usecase.ts'
+import { RevokeMyPetAccess } from '../application/revoke-my-pet-access.usecase.ts'
 import { MyPetController } from './my-pet.controller.ts'
+import { PrismaMyPetReader } from './prisma-my-pet.reader.ts'
 
 const patients = new PrismaPatientRepository(prisma)
+const reader = new PrismaMyPetReader(prisma)
 
 const controller = new MyPetController(
   new RegisterMyPet(patients),
@@ -24,6 +31,11 @@ const controller = new MyPetController(
   new RenameMyPet(patients),
   new ChangePatientPhoto(patients, fileStorage),
   new GetPatientPhoto(patients, fileStorage),
+  new ListMyPetAccesses(patients, reader),
+  new RevokeMyPetAccess(patients, reader),
+  new GetMyPetRecord(patients, reader),
+  new DownloadMyPetAttachment(patients, reader, fileStorage),
+  new ListMyPetChanges(patients),
 )
 
 export const myPetRouter = Router()
@@ -49,3 +61,11 @@ myPetRouter.put(
   controller.uploadPhoto,
 )
 myPetRouter.get('/me/pets/:patientId/photo', controller.photo)
+myPetRouter.get('/me/pets/:patientId/record', controller.record)
+myPetRouter.get(
+  '/me/pets/:patientId/attachments/:attachmentId/file',
+  controller.attachment,
+)
+myPetRouter.get('/me/pets/:patientId/changes', controller.changes)
+myPetRouter.get('/me/pets/:patientId/accesses', controller.accesses)
+myPetRouter.delete('/me/pets/:patientId/accesses/:accessId', controller.revoke)
