@@ -23,6 +23,7 @@ const toDay = (date: Date) => date.toISOString().slice(0, 10)
 function toHttp(vaccine: Vaccine) {
   return {
     id: vaccine.id,
+    userId: vaccine.userId,
     patientId: vaccine.patientId,
     visitId: vaccine.visitId,
     name: vaccine.name,

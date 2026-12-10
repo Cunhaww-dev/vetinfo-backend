@@ -24,6 +24,7 @@ const toDay = (date: Date) => date.toISOString().slice(0, 10)
 function toHttp(medication: Medication) {
   return {
     id: medication.id,
+    userId: medication.userId,
     visitId: medication.visitId,
     name: medication.name,
     dosage: medication.dosage,
