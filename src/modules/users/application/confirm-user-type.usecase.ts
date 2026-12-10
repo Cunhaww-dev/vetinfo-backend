@@ -8,6 +8,8 @@ type ConfirmUserTypeInput = {
   userId: string
   // null = segue estudante
   crmv: string | null
+  // true = vira tutor
+  guardian?: boolean
 }
 
 // O primeiro acesso de quem entrou pelo Google
@@ -20,7 +22,7 @@ export class ConfirmUserType {
     const user = await this.users.findById(input.userId)
     if (!user) return left(new UserNotFound(input.userId))
 
-    const result = user.confirmType(input.crmv)
+    const result = user.confirmType(input.crmv, input.guardian)
     if (result.isLeft()) return left(result.value)
 
     await this.users.update(result.value)

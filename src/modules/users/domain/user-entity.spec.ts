@@ -182,6 +182,20 @@ describe('User.confirmType (primeiro acesso do Google)', () => {
     })
   })
 
+  it('com guardian, vira tutor (o CRMV não conta)', () => {
+    const user = googleUser().confirmType('SP12345', true).value as User
+    expect(user.type).toBe('guardian')
+    expect(user.crmv).toBeNull()
+    expect(user.typeConfirmedAt).toBeInstanceOf(Date)
+  })
+
+  it('o tutor não ativa CRMV', () => {
+    const user = googleUser().confirmType(null, true).value as User
+    expect(user.activateCrmv('SP12345').value).toMatchObject({
+      code: 'WRONG_ACCOUNT_TYPE',
+    })
+  })
+
   it('quem se cadastra com senha já nasce confirmado', () => {
     const user = User.create({
       name: 'Ana',

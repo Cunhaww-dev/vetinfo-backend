@@ -8,13 +8,15 @@ export const registerUserSchema = z.object({
   name: z.string().trim().min(3, 'Name must have at least 3 characters'),
   email: z.email('Invalid email format'),
   password: z.string().min(8, 'Password must have at least 8 characters'),
-  type: z.enum(['professional', 'student']),
+  type: z.enum(['professional', 'student', 'guardian']),
   crmv: z.string().trim().nullish(),
 })
 
 // Primeiro acesso: com o CRMV vira profissional. Sem ele (null), segue estudante.
+// guardian: true vira tutor, e o CRMV não conta.
 export const confirmTypeSchema = z.object({
-  crmv: z.string().trim().min(1, 'CRMV is required').nullable(),
+  crmv: z.string().trim().min(1, 'CRMV is required').nullable().default(null),
+  guardian: z.boolean().default(false),
 })
 
 // Mesmo limite da lib (8 a 128): a senha nova passa pelo mesmo hash do cadastro

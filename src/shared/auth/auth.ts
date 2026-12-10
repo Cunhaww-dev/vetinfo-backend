@@ -55,7 +55,7 @@ export const auth = betterAuth({
       // O padrão vale só para o Google, que não manda o tipo. O cadastro com
       // senha (POST /users) sempre manda o que a pessoa escolheu no form.
       type: {
-        type: ['professional', 'student'],
+        type: ['professional', 'student', 'guardian'],
         required: true,
         defaultValue: 'student',
       },
