@@ -58,6 +58,19 @@ const visitSchema = z
   .object({
     id: uuid,
     patientId: uuid,
+    userId: uuid.meta({
+      description:
+        'O autor. Só ele muda o atendimento: o front esconde o editar quando não é o usuário logado',
+    }),
+    author: z
+      .object({
+        name: z.string().meta({ example: 'Dra. Ana' }),
+        crmv: z.string().nullable().meta({ example: 'SP12345' }),
+      })
+      .nullable()
+      .meta({
+        description: 'null só na resposta do cadastro (é o usuário logado)',
+      }),
     authorType: z.enum(['professional', 'student']).meta({
       description:
         'Snapshot do tipo do autor no dia do atendimento. Nunca muda. Base do badge "atendimento de estudante".',

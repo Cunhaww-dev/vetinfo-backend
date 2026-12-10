@@ -19,6 +19,10 @@ import {
 const medicationSchema = z
   .object({
     id: uuid,
+    userId: uuid.meta({
+      description:
+        'O autor. Só ele muda o registro: o front esconde os botões quando não é o usuário logado',
+    }),
     visitId: uuid,
     name: z.string().meta({ example: 'Amoxicilina' }),
     dosage: z.string().meta({ example: '10 mg/kg' }),

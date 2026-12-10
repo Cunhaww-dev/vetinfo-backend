@@ -16,6 +16,7 @@ type AttachmentParams = { attachmentId: string }
 function toHttp(attachment: Attachment) {
   return {
     id: attachment.id,
+    userId: attachment.userId,
     visitId: attachment.visitId,
     typeId: attachment.typeId,
     fileName: attachment.fileName,

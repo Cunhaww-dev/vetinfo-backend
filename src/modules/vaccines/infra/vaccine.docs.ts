@@ -17,6 +17,10 @@ import {
 const vaccineSchema = z
   .object({
     id: uuid,
+    userId: uuid.meta({
+      description:
+        'O autor. Só ele muda o registro: o front esconde os botões quando não é o usuário logado',
+    }),
     patientId: uuid,
     visitId: uuid
       .nullable()

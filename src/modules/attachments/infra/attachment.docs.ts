@@ -12,6 +12,10 @@ import {
 const attachmentSchema = z
   .object({
     id: uuid,
+    userId: uuid.meta({
+      description:
+        'O autor. Só ele muda o registro: o front esconde os botões quando não é o usuário logado',
+    }),
     visitId: uuid,
     typeId: uuid,
     fileName: z.string().meta({ example: 'hemograma.pdf' }),
