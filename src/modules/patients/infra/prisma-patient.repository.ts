@@ -39,21 +39,27 @@ const WITH_BREED = { breed: { select: BREED_FIELDS } }
 export class PrismaPatientRepository implements PatientRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  // Quem cadastra ganha o primeiro acesso, na mesma escrita
+  // O vet que cadastra ganha o primeiro acesso, na mesma escrita.
+  // O tutor que cadastra vira o dono: ele vê o pet pelo ownerId, sem acesso de vet.
   async create(patient: Patient): Promise<void> {
+    const byOwner = patient.ownerId !== null
     await this.prisma.patient.create({
       data: {
         ...this.toRow(patient),
         id: patient.id,
         userId: patient.userId,
         createdAt: patient.createdAt, // a mesma data que a resposta mostra
-        accesses: {
-          create: {
-            userId: patient.userId,
-            grantedById: patient.userId,
-            grantedAt: patient.createdAt,
-          },
-        },
+        ...(byOwner
+          ? { ownerId: patient.ownerId, ownedAt: patient.createdAt }
+          : {
+              accesses: {
+                create: {
+                  userId: patient.userId,
+                  grantedById: patient.userId,
+                  grantedAt: patient.createdAt,
+                },
+              },
+            }),
       },
     })
   }
@@ -104,6 +110,23 @@ export class PrismaPatientRepository implements PatientRepository {
         ...livePatientOf(userId),
         ...(filters.guardianId && { guardianId: filters.guardianId }),
       },
+      include: WITH_BREED,
+      orderBy: { name: 'asc' },
+    })
+    return rows.map((row) => this.toDomain(row))
+  }
+
+  async findOwnedBy(id: string, ownerId: string): Promise<Patient | null> {
+    const row = await this.prisma.patient.findFirst({
+      where: { id, ownerId, ...LIVE },
+      include: WITH_BREED,
+    })
+    return row ? this.toDomain(row) : null
+  }
+
+  async listOwnedBy(ownerId: string): Promise<Patient[]> {
+    const rows = await this.prisma.patient.findMany({
+      where: { ownerId, ...LIVE },
       include: WITH_BREED,
       orderBy: { name: 'asc' },
     })

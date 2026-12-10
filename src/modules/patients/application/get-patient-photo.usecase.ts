@@ -9,6 +9,8 @@ import type { PatientRepository } from '../domain/patient-repository.ts'
 type GetPatientPhotoInput = {
   userId: string
   patientId: string
+  // true = o tutor dono do pet (rotas /me/pets)
+  asOwner?: boolean
 }
 
 type Photo = { content: Buffer; contentType: string }
@@ -22,7 +24,9 @@ export class GetPatientPhoto {
   async execute(
     input: GetPatientPhotoInput,
   ): Promise<Either<DomainError, Photo>> {
-    const patient = await this.patients.findById(input.patientId, input.userId)
+    const patient = input.asOwner
+      ? await this.patients.findOwnedBy(input.patientId, input.userId)
+      : await this.patients.findById(input.patientId, input.userId)
     if (!patient) return left(new PatientNotFound(input.patientId))
     if (!patient.photoKey) return left(new PhotoNotFound(patient.id))
 
