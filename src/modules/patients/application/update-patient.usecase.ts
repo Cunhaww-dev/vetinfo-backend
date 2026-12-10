@@ -9,6 +9,7 @@ import type {
   UpdatePatientInput as PatientChanges,
 } from '../domain/patient-entity.ts'
 import type { PatientRepository } from '../domain/patient-repository.ts'
+import { diffPatient } from '../domain/patient-change.ts'
 
 // A rota manda o breedId. O use case troca pela raça do catálogo.
 type UpdatePatientInput = Omit<PatientChanges, 'breed'> & {
@@ -49,7 +50,11 @@ export class UpdatePatient {
     )
       return left(new MicrochipAlreadyInUse(microchip))
 
-    await this.patients.update(result.value)
+    // O histórico guarda quem mudou o quê
+    await this.patients.update(result.value, {
+      userId,
+      changes: diffPatient(patient, result.value),
+    })
 
     return right(result.value)
   }

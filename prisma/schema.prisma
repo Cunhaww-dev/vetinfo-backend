@@ -52,6 +52,7 @@ model User {
   notificationReads NotificationRead[]
   patientAccesses   PatientAccess[]    @relation("PatientAccessUser")
   accessesGranted   PatientAccess[]    @relation("PatientAccessGrantedBy")
+  patientChanges    PatientChange[]
 
   @@map("users")
 }
@@ -205,6 +206,7 @@ model Patient {
   consents   GuardianConsent[]
   shareItems ShareItem[]
   accesses   PatientAccess[]
+  changes    PatientChange[]
 
   // O microchip é único entre os pacientes vivos de um usuário: o mesmo animal pode
   // ter cadastro em 2 clínicas. Índice parcial (WHERE deleted_at IS NULL), na migration.
@@ -230,6 +232,22 @@ model PatientAccess {
   @@index([userId])
   @@index([patientId])
   @@map("patient_accesses")
+}
+
+// Cada mudança nos dados do pet, com quem mudou. Vários vets editam o mesmo pet,
+// então o histórico mostra quem mudou o quê. Nunca muda e nunca é apagado.
+// changes: lista de { field, from, to }
+model PatientChange {
+  id        String   @id @default(uuid())
+  patientId String   @map("patient_id")
+  patient   Patient  @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  changes   Json
+  changedAt DateTime @default(now()) @map("changed_at")
+
+  @@index([patientId, changedAt])
+  @@map("patient_changes")
 }
 
 // Atendimento. O userId é o autor (criado_por do DER) e também o escopo.

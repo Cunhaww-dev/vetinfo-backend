@@ -7,6 +7,7 @@ import { InvalidPhotoType } from '../domain/errors/invalid-photo-type.ts'
 import { PatientNotFound } from '../domain/errors/patient-not-found.ts'
 import type { Patient } from '../domain/patient-entity.ts'
 import type { PatientRepository } from '../domain/patient-repository.ts'
+import { diffPatient } from '../domain/patient-change.ts'
 
 type ChangePatientPhotoInput = {
   userId: string
@@ -35,7 +36,10 @@ export class ChangePatientPhoto {
     await this.storage.save(photoKey, input.content, contentType)
 
     const updated = patient.changePhoto(photoKey)
-    await this.patients.update(updated)
+    await this.patients.update(updated, {
+      userId: input.userId,
+      changes: diffPatient(patient, updated),
+    })
 
     // A foto antiga só sai depois que o banco aponta para a nova
     if (patient.photoKey) await this.storage.remove(patient.photoKey)
