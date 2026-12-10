@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { ensureAuthenticated } from '../../../shared/http/ensure-authenticated.middleware.ts'
+import { ensureVet } from '../../../shared/http/ensure-authenticated.middleware.ts'
 import { validateBody } from '../../../shared/http/validate-body.middleware.ts'
 import { prisma } from '../../../shared/prisma/client.ts'
 import { ChangeGuardianAddress } from '../application/change-guardian-address.usecase.ts'
@@ -30,7 +30,7 @@ const controller = new GuardianController(
 export const guardianRouter = Router()
 
 // Todas as rotas de tutor pedem login
-guardianRouter.use('/guardians', ensureAuthenticated)
+guardianRouter.use('/guardians', ensureVet)
 
 guardianRouter.post(
   '/guardians',

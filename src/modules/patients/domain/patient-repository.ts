@@ -24,6 +24,7 @@ export interface PatientRepository {
     exceptId?: string,
   ): Promise<boolean>
   // Apaga o paciente e revoga os códigos ativos dele, juntos.
-  // Só quem cadastrou apaga. false = não existe, é de outro usuário ou já foi apagado
+  // Só quem cadastrou apaga, e só se o pet não tem tutor dono.
+  // false = não existe, é de outro usuário, tem dono ou já foi apagado
   softDelete(id: string, userId: string): Promise<boolean>
 }

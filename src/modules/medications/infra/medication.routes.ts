@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { ensureAuthenticated } from '../../../shared/http/ensure-authenticated.middleware.ts'
+import { ensureVet } from '../../../shared/http/ensure-authenticated.middleware.ts'
 import { validateBody } from '../../../shared/http/validate-body.middleware.ts'
 import { prisma } from '../../../shared/prisma/client.ts'
 import { ListPatientMedications } from '../application/list-patient-medications.usecase.ts'
@@ -31,34 +31,34 @@ export const medicationRouter = Router()
 
 medicationRouter.post(
   '/visits/:visitId/medications',
-  ensureAuthenticated,
+  ensureVet,
   validateBody(registerMedicationSchema),
   controller.register,
 )
 medicationRouter.get(
   '/visits/:visitId/medications',
-  ensureAuthenticated,
+  ensureVet,
   controller.listByVisit,
 )
 medicationRouter.get(
   '/patients/:patientId/medications',
-  ensureAuthenticated,
+  ensureVet,
   controller.listByPatient,
 )
 medicationRouter.patch(
   '/medications/:medicationId',
-  ensureAuthenticated,
+  ensureVet,
   validateBody(updateMedicationSchema),
   controller.update,
 )
 medicationRouter.delete(
   '/medications/:medicationId',
-  ensureAuthenticated,
+  ensureVet,
   controller.remove,
 )
 medicationRouter.post(
   '/medications/:medicationId/stop',
-  ensureAuthenticated,
+  ensureVet,
   validateBody(stopMedicationSchema),
   controller.stop,
 )

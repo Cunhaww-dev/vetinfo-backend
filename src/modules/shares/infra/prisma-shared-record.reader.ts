@@ -56,7 +56,7 @@ export class PrismaSharedRecordReader implements SharedRecordReader {
       visits: row.visits.map((visit) => ({
         id: visit.id,
         visitedAt: visit.visitedAt,
-        authorType: visit.authorType,
+        authorType: visit.authorType as 'professional' | 'student', // o tutor não escreve atendimento
         type: visit.type,
         vitalSigns: {
           weightKg: visit.weightKg,

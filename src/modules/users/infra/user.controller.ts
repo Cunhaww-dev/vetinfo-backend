@@ -58,6 +58,7 @@ export class UserController {
     const result = await this.confirmUserType.execute({
       userId: res.locals.userId,
       crmv: req.body.crmv,
+      guardian: req.body.guardian,
     })
     if (result.isLeft()) throw result.value
 

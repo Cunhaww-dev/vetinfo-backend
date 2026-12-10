@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { ensureAuthenticated } from '../../../shared/http/ensure-authenticated.middleware.ts'
+import { ensureVet } from '../../../shared/http/ensure-authenticated.middleware.ts'
 import { validateBody } from '../../../shared/http/validate-body.middleware.ts'
 import { prisma } from '../../../shared/prisma/client.ts'
 import { ListConsentedPatients } from '../application/list-consented-patients.usecase.ts'
@@ -23,22 +23,10 @@ export const consentRouter = Router()
 
 consentRouter.post(
   '/patients/:patientId/consents',
-  ensureAuthenticated,
+  ensureVet,
   validateBody(registerConsentSchema),
   controller.register,
 )
-consentRouter.get(
-  '/patients/:patientId/consents',
-  ensureAuthenticated,
-  controller.list,
-)
-consentRouter.get(
-  '/consents/active',
-  ensureAuthenticated,
-  controller.listActive,
-)
-consentRouter.post(
-  '/consents/:consentId/revoke',
-  ensureAuthenticated,
-  controller.revoke,
-)
+consentRouter.get('/patients/:patientId/consents', ensureVet, controller.list)
+consentRouter.get('/consents/active', ensureVet, controller.listActive)
+consentRouter.post('/consents/:consentId/revoke', ensureVet, controller.revoke)

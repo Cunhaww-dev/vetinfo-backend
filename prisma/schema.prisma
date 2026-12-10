@@ -15,6 +15,7 @@ datasource db {
 enum UserType {
   professional
   student
+  guardian // tutor: vê os próprios pets e escolhe os vets que têm acesso
 }
 
 model User {
@@ -42,7 +43,10 @@ model User {
   sessions          Session[]
   accounts          Account[]
   guardians         Guardian[]
-  patients          Patient[]
+  patients          Patient[]          @relation("PatientCreator")
+  ownedPatients     Patient[]          @relation("PatientOwner")
+  invitesCreated    PatientInvite[]    @relation("InviteCreatedBy")
+  invitesUsed       PatientInvite[]    @relation("InviteUsedBy")
   visits            Visit[]
   medications       Medication[]
   vaccines          Vaccine[]
@@ -182,10 +186,14 @@ model GuardianAddress {
 }
 
 // O userId é quem cadastrou. Quem vê o pet está no patient_accesses.
+// O ownerId é a conta do tutor dono do pet. null = o tutor ainda não tem conta.
 model Patient {
   id         String            @id @default(uuid())
   userId     String            @map("user_id")
-  user       User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user       User              @relation("PatientCreator", fields: [userId], references: [id], onDelete: Restrict)
+  ownerId    String?           @map("owner_id")
+  owner      User?             @relation("PatientOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  ownedAt    DateTime?         @map("owned_at")
   guardianId String?           @map("guardian_id")
   guardian   Guardian?         @relation(fields: [guardianId], references: [id], onDelete: SetNull)
   breedId    String            @map("breed_id")
@@ -207,10 +215,12 @@ model Patient {
   shareItems ShareItem[]
   accesses   PatientAccess[]
   changes    PatientChange[]
+  invites    PatientInvite[]
 
   // O microchip é único entre os pacientes vivos de um usuário: o mesmo animal pode
   // ter cadastro em 2 clínicas. Índice parcial (WHERE deleted_at IS NULL), na migration.
   @@index([userId])
+  @@index([ownerId])
   @@index([guardianId])
   @@map("patients")
 }
@@ -232,6 +242,34 @@ model PatientAccess {
   @@index([userId])
   @@index([patientId])
   @@map("patient_accesses")
+}
+
+// owner = o vet convida o tutor para ser o dono do pet (vale 7 dias).
+// vet = o tutor dá acesso a um vet, pelo QR code na clínica (vale 30 minutos).
+enum InviteKind {
+  owner
+  vet
+}
+
+// Convite de uso único. O código não fica no banco, só o hash dele (SHA-256):
+// quem lê o banco não consegue usar um convite aberto.
+model PatientInvite {
+  id          String     @id @default(uuid())
+  kind        InviteKind
+  patientId   String     @map("patient_id")
+  patient     Patient    @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  createdById String     @map("created_by_id")
+  createdBy   User       @relation("InviteCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  codeHash    String     @unique @map("code_hash")
+  expiresAt   DateTime   @map("expires_at")
+  usedAt      DateTime?  @map("used_at")
+  usedById    String?    @map("used_by_id")
+  usedBy      User?      @relation("InviteUsedBy", fields: [usedById], references: [id], onDelete: Restrict)
+  revokedAt   DateTime?  @map("revoked_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+
+  @@index([patientId])
+  @@map("patient_invites")
 }
 
 // Cada mudança nos dados do pet, com quem mudou. Vários vets editam o mesmo pet,

@@ -7,9 +7,11 @@ import { CrmvAlreadyActivated } from './errors/crmv-already-activated.ts'
 import { TypeAlreadyConfirmed } from './errors/type-already-confirmed.ts'
 import { InvalidCrmvFormat } from './errors/invalid-crmv-format.ts'
 import { InvalidProfile } from './errors/invalid-profile.ts'
+import { WrongAccountType } from '../../../shared/errors/wrong-account-type.ts'
 import { MAX_SPECIALTIES, SPECIALTIES, type Specialty } from './specialties.ts'
 
-export type UserType = 'professional' | 'student'
+// guardian = tutor: vê os próprios pets e decide quais vets têm acesso
+export type UserType = 'professional' | 'student' | 'guardian'
 
 type CreateUserInput = {
   name: string
@@ -142,10 +144,18 @@ export class User {
 
   // Primeiro acesso da conta criada pelo Google: ela nasce estudante.
   // Com o CRMV, vira profissional (mesma validação do activateCrmv). Sem ele, segue estudante.
-  confirmType(crmv: string | null): Either<DomainError, User> {
+  // Com guardian, vira tutor (o CRMV não conta).
+  confirmType(
+    crmv: string | null,
+    guardian = false,
+  ): Either<DomainError, User> {
     if (this.typeConfirmedAt) return left(new TypeAlreadyConfirmed())
 
     const now = new Date()
+    if (guardian)
+      return right(
+        new User({ ...this.props, type: 'guardian', typeConfirmedAt: now }),
+      )
     if (!crmv) return right(new User({ ...this.props, typeConfirmedAt: now }))
 
     const activated = this.activateCrmv(crmv)
@@ -155,6 +165,8 @@ export class User {
 
   activateCrmv(crmv: string): Either<DomainError, User> {
     if (this.type === 'professional') return left(new CrmvAlreadyActivated())
+    // Só o estudante vira profissional. A conta de tutor não tem CRMV.
+    if (this.type === 'guardian') return left(new WrongAccountType())
 
     const normalized = crmv.trim().toUpperCase()
     if (!CRMV_FORMAT.test(normalized))

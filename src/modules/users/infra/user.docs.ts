@@ -21,7 +21,9 @@ const userSchema = z
     id: uuid,
     name: z.string().meta({ example: 'João Silva' }),
     email: z.email().meta({ example: 'joao@test.com' }),
-    type: z.enum(['professional', 'student']),
+    type: z.enum(['professional', 'student', 'guardian']).meta({
+      description: 'guardian = tutor: vê os próprios pets e escolhe os vets',
+    }),
     crmv: z.string().nullable().meta({ example: 'RJ54321' }),
     crmvActivatedAt: z.iso.datetime().nullable().meta({
       description: 'Quando o CRMV foi validado. null = estudante',
@@ -178,9 +180,9 @@ export const userPaths: ZodOpenApiPathsObject = {
     post: {
       tags: ['Users'],
       operationId: 'confirmUserType',
-      summary: 'Primeiro acesso: estudante ou profissional',
+      summary: 'Primeiro acesso: estudante, profissional ou tutor',
       description:
-        'Só para a conta criada pelo Google, que nasce `student` e com `typeConfirmedAt` null. Com o `crmv`, vira professional. Com `crmv: null`, segue estudante. Acontece uma vez só.',
+        'Só para a conta criada pelo Google, que nasce `student` e com `typeConfirmedAt` null. Com o `crmv`, vira professional. Com `crmv: null`, segue estudante. Com `guardian: true`, vira tutor (o `crmv` não conta). Acontece uma vez só.',
       requestBody: {
         content: { 'application/json': { schema: confirmTypeSchema } },
       },
