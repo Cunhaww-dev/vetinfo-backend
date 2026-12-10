@@ -103,19 +103,30 @@ npx openapi-typescript http://localhost:3334/docs/openapi.json -o src/api/schema
 
 ## Endpoints
 
-Todas as rotas, menos `/health`, `POST /users` e as de `/api/auth/*`, pedem login (cookie de sessão do better-auth).
+Todas as rotas, menos `/health`, `POST /users`, `GET /invites/:code`, as de `/public/*` e as de `/api/auth/*`, pedem login (cookie de sessão do better-auth).
+
+### Tipos de conta
+
+O VetInfo tem 3 tipos de conta (`type`):
+
+- **`professional`:** veterinário com CRMV.
+- **`student`:** estudante. Ativa o CRMV depois, na mesma conta.
+- **`guardian`:** tutor, o dono do pet. Não atende: vê o resumo dos atendimentos e escolhe quais vets têm acesso.
+
+As rotas da clínica (pacientes, atendimentos, medicações, vacinas, anexos, tutores da clínica, consentimentos, códigos e notificações) aceitam só vet e estudante. As rotas `/me/pets` aceitam só o tutor. O tipo errado recebe `403 WRONG_ACCOUNT_TYPE`.
 
 ### Usuários e sessão
 
-| Método | Rota                      | O que faz                                             |
-| ------ | ------------------------- | ----------------------------------------------------- |
-| GET    | `/health`                 | Verificação de saúde                                  |
-| POST   | `/users`                  | Cadastro de veterinário (`professional` ou `student`) |
-| GET    | `/users/me`               | Perfil do usuário logado                              |
-| PATCH  | `/users/me/crmv`          | Estudante ativa o CRMV e vira `professional`          |
-| POST   | `/api/auth/sign-in/email` | Login, cria a sessão e grava o cookie                 |
-| GET    | `/api/auth/get-session`   | Devolve a sessão e o usuário logado                   |
-| POST   | `/api/auth/sign-out`      | Encerra a sessão                                      |
+| Método | Rota                      | O que faz                                            |
+| ------ | ------------------------- | ---------------------------------------------------- |
+| GET    | `/health`                 | Verificação de saúde                                 |
+| POST   | `/users`                  | Cadastro (`professional`, `student` ou `guardian`)   |
+| GET    | `/users/me`               | Perfil do usuário logado                             |
+| PATCH  | `/users/me/crmv`          | Estudante ativa o CRMV e vira `professional`         |
+| PATCH  | `/users/me/type`          | Primeiro acesso com Google: confirma o tipo da conta |
+| POST   | `/api/auth/sign-in/email` | Login, cria a sessão e grava o cookie                |
+| GET    | `/api/auth/get-session`   | Devolve a sessão e o usuário logado                  |
+| POST   | `/api/auth/sign-out`      | Encerra a sessão                                     |
 
 As rotas `/api/auth/*` são do better-auth. O cadastro **só** acontece por `POST /users`: a rota `POST /api/auth/sign-up/email` do better-auth responde 404, e o motivo está nas decisões abaixo.
 
@@ -159,6 +170,10 @@ Nome, sexo, raça e data de nascimento (`YYYY-MM-DD`) são obrigatórios. O nasc
 | DELETE | `/patients/:patientId` | Apaga o paciente com tudo o que é dele (soft delete) |
 
 A resposta traz a raça e a espécie com o nome (`breed` e `species`), além do `breedId`.
+
+**Histórico de alterações:** `GET /patients/:patientId/changes` lista quem mudou os dados do pet, quando e o quê (`[{ field, from, to }]`). Vários vets e o tutor mexem no mesmo pet, então cada mudança fica registrada. A foto entra só como "com foto" ou "sem foto".
+
+**Acesso ao pet:** o pet não é só de quem criou. A tabela `patient_accesses` lista os vets que veem o pet. Quem tem acesso vê tudo o que os outros vets escreveram, mas só muda o pet e o que ele mesmo escreveu: mudar o atendimento, a medicação, a vacina ou o anexo de outro vet responde `403 NOT_THE_AUTHOR`. Cada atendimento traz o `author` (nome e CRMV), e cada registro traz o `userId` do autor. A resposta do paciente traz `hasOwnerAccount`: `true` quando o tutor tem conta e é o dono. O vet não apaga o pet que tem dono.
 
 **Foto do paciente:** `PUT /patients/:patientId/photo` envia ou troca a foto (`multipart/form-data`, campo `file`, JPEG, PNG ou WEBP até 5 MB). `GET` mostra a foto, e `DELETE` apaga. A foto é atributo do cadastro, e não anexo clínico. A resposta do paciente traz o `photoUrl` (ou `null`), com um `?v=` que muda a cada foto nova.
 
@@ -273,6 +288,40 @@ Dois tipos:
 
 O código tem 10 caracteres, sem letras que confundem (0/O, 1/I/L), e vale 7 dias por padrão (máximo 90). O código não tem limite de usos: ele vale até vencer ou ser revogado. Cada abertura da rota pública fica registrada (data, IP, navegador) para auditoria; baixar um anexo não fica. Código revogado ou vencido responde 410 (`SHARE_NOT_AVAILABLE`). A rota pública mostra o paciente, os atendimentos com SOAP, as medicações, os anexos e as vacinas, e **nunca** os dados do tutor. No estudo, o microchip também fica de fora.
 
+### Convites (`PatientInvite`)
+
+| Método | Rota                           | O que faz                                                |
+| ------ | ------------------------------ | -------------------------------------------------------- |
+| POST   | `/patients/:patientId/invites` | O vet convida o tutor para ser o dono do pet (7 dias)    |
+| POST   | `/me/pets/:patientId/invites`  | O tutor gera o QR code para dar acesso a um vet (30 min) |
+| GET    | `/invites/:code`               | **Pública.** Mostra o pet e o tipo do convite            |
+| POST   | `/invites/:code/accept`        | Aceita o convite com a conta certa                       |
+
+Dois tipos (`kind`):
+
+- **`owner`:** o vet manda o link ou o QR code ao tutor. O tutor aceita com a conta de tutor e vira o dono do pet (`ownerId`). Se o pet já tem dono, responde `409 PATIENT_ALREADY_OWNED`.
+- **`vet`:** o tutor mostra o QR code na clínica. O vet aceita com a conta de vet e ganha acesso ao pet. O acesso fica registrado com quem deu (`grantedBy`).
+
+O código tem 10 caracteres, como o do compartilhamento, e vale uma vez. O banco guarda só o hash SHA-256 do código. Um convite novo do mesmo tipo cancela o anterior do mesmo pet. Código usado, cancelado ou vencido responde `410 INVITE_NOT_AVAILABLE`. Por enquanto, o convite não vai por e-mail: o vet manda o link ou mostra o QR code.
+
+### Área do tutor (`/me/pets`)
+
+| Método | Rota                                                 | O que faz                                   |
+| ------ | ---------------------------------------------------- | ------------------------------------------- |
+| POST   | `/me/pets`                                           | O tutor cadastra o pet                      |
+| GET    | `/me/pets`                                           | Lista os pets do tutor                      |
+| GET    | `/me/pets/:patientId`                                | Mostra um pet                               |
+| PATCH  | `/me/pets/:patientId`                                | Muda o nome (o resto é do vet)              |
+| PUT    | `/me/pets/:patientId/photo`                          | Envia ou troca a foto                       |
+| GET    | `/me/pets/:patientId/photo`                          | Mostra a foto                               |
+| GET    | `/me/pets/:patientId/record`                         | Resumo dos atendimentos de todos os vets    |
+| GET    | `/me/pets/:patientId/attachments/:attachmentId/file` | Baixa um anexo                              |
+| GET    | `/me/pets/:patientId/changes`                        | Histórico de alterações do pet              |
+| GET    | `/me/pets/:patientId/accesses`                       | Lista os vets com acesso (ativos e tirados) |
+| DELETE | `/me/pets/:patientId/accesses/:accessId`             | Tira o acesso de um vet                     |
+
+O resumo mostra o diagnóstico (A do SOAP), as orientações (P), o peso, as medicações, as vacinas e os anexos. O S e o O do SOAP ficam de fora: são as anotações clínicas do vet. Tirar o acesso não apaga nada: o vet deixa de ver o pet, mas o que ele escreveu continua no prontuário, porque a lei manda guardar.
+
 ### Soft delete
 
 Paciente, tutor, atendimento, medicação, vacina e anexo podem ser apagados com `DELETE` (resposta 204). Eles não saem do banco: a coluna `deleted_at` recebe a data, e todas as consultas pulam o registro. O prontuário é um documento clínico, então nada some de verdade. Apagar o atendimento esconde também as medicações, as vacinas e os anexos dele. Apagar o paciente esconde os atendimentos e as vacinas dele, e revoga os códigos ativos que mostram o paciente. O tutor só sai sem pacientes (`GUARDIAN_HAS_PATIENTS`, 409), e os códigos feitos para ele são revogados. O microchip e o CPF só não repetem entre os registros vivos: um índice parcial (`WHERE deleted_at IS NULL`) permite cadastrar de novo o que foi apagado. O arquivo do anexo fica no storage. O consentimento não tem `DELETE`: ele tem a revogação.
@@ -285,9 +334,10 @@ Todo erro sai no mesmo formato: `{ "code": "...", "message": "..." }`.
 | ------ | ----------------------------------------------------------------------------------------- |
 | 400    | Corpo fora do formato (`VALIDATION_ERROR`) ou JSON quebrado (`INVALID_JSON`)              |
 | 401    | Sem sessão (`UNAUTHORIZED`)                                                               |
+| 403    | Tipo de conta errado (`WRONG_ACCOUNT_TYPE`) ou registro de outro autor (`NOT_THE_AUTHOR`) |
 | 404    | O registro não existe **ou é de outro usuário**, ou a rota não existe (`ROUTE_NOT_FOUND`) |
 | 409    | Conflito (ex.: `EMAIL_ALREADY_IN_USE`, `CPF_ALREADY_IN_USE`, `GUARDIAN_HAS_PATIENTS`)     |
-| 410    | Existiu, mas não vale mais (ex.: `SHARE_NOT_AVAILABLE`)                                   |
+| 410    | Existiu, mas não vale mais (ex.: `SHARE_NOT_AVAILABLE`, `INVITE_NOT_AVAILABLE`)           |
 | 422    | Regra de domínio (ex.: `INVALID_CPF`, `INVALID_BIRTH_DATE`)                               |
 | 500    | Erro inesperado (`INTERNAL_ERROR`), sempre em JSON                                        |
 
@@ -305,7 +355,9 @@ Separando app.ts e server.ts pois quando tivermos testes E2E com vitest o teste 
 
 **Um handler global de erros traduz o `type` para HTTP.** O `errorHandler` em `shared/http/` é o último `app.use` do `app.ts` e tem um mapa só para o projeto todo: `invalid` vira 422, `not_found` vira 404, `conflict` vira 409. O controller faz `if (result.isLeft()) throw result.value`, e o Express 5 leva o erro de uma rota async até o handler. Os use cases continuam devolvendo `Either`. Módulo novo não mexe no handler, só escolhe o `type` do erro. Qualquer outro erro vira 500 em JSON, e não mais a página HTML padrão do Express.
 
-**Todo dado clínico é do usuário que criou, e outro usuário recebe 404.** Toda busca de repositório recebe o `userId` junto com o id (`findById(id, userId)`). Quando um usuário pede o paciente de outro, a resposta é 404, e não 403: um 403 confirmaria que o registro existe.
+**Quem não tem acesso ao pet recebe 404.** Toda busca de repositório recebe o `userId` junto com o id. Ela acha o pet quando o usuário criou o pet ou tem acesso a ele (`patient_accesses`). Sem acesso, a resposta é 404, e não 403: um 403 confirmaria que o registro existe. Com acesso, o 403 (`NOT_THE_AUTHOR`) só aparece quando o vet tenta mudar o que outro vet escreveu.
+
+**O tutor é o dono do pet, e decide quem vê.** O pet tem o `ownerId`: a conta do tutor. O tutor dá o acesso com um QR code de 30 minutos e tira quando quiser. Cada vet continua dono do que escreveu: só o autor muda o atendimento, e o prontuário não some quando o acesso sai.
 
 **O atendimento congela o tipo do autor (snapshot).** Na criação, o `RegisterVisit` lê o tipo do usuário no banco e copia para `authorType`. A entidade `Visit` não deixa esse campo mudar depois, e o `PATCH` ignora o campo. Se o estudante ativar o CRMV amanhã, os atendimentos de antes continuam `student`. É o mesmo padrão da nota fiscal que congela o preço: o front usa esse campo para o badge "atendimento de estudante", sem calcular nada a partir da data do CRMV.
 
