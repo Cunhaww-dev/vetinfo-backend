@@ -23,8 +23,11 @@ import {
   liveVisitOf,
 } from '../../../shared/prisma/patient-access.ts'
 
-// O atendimento sempre vem junto com o SOAP dele
-const WITH_SOAP = { soap: true }
+// O atendimento sempre vem junto com o SOAP dele e o nome do autor
+const WITH_SOAP = {
+  soap: true,
+  user: { select: { name: true, crmv: true } },
+}
 
 // Mais novo primeiro. Com o mesmo visitedAt, ganha o último cadastrado
 const NEWEST_FIRST = [
@@ -277,7 +280,12 @@ export class PrismaVisitRepository implements VisitRepository {
     }
   }
 
-  private toDomain(row: VisitRow & { soap: SoapRow | null }): Visit {
+  private toDomain(
+    row: VisitRow & {
+      soap: SoapRow | null
+      user?: { name: string; crmv: string | null }
+    },
+  ): Visit {
     return Visit.restore({
       id: row.id,
       userId: row.userId,
@@ -299,6 +307,7 @@ export class PrismaVisitRepository implements VisitRepository {
       soap: row.soap ? Soap.restore(row.soap) : Soap.create(),
       finishedAt: row.finishedAt,
       createdAt: row.createdAt,
+      author: row.user ?? null,
     })
   }
 }
