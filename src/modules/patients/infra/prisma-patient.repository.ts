@@ -6,6 +6,11 @@ import type {
 import { scaleFromRow } from '../../../shared/prisma/body-condition-scale.ts'
 import { LIVE } from '../../../shared/prisma/not-deleted.ts'
 import { livePatientOf } from '../../../shared/prisma/patient-access.ts'
+import type {
+  PatientChange,
+  PatientChangeRecord,
+  PatientFieldChange,
+} from '../domain/patient-change.ts'
 import { Patient, type PatientBreed } from '../domain/patient-entity.ts'
 import type { PatientRepository } from '../domain/patient-repository.ts'
 
@@ -53,11 +58,33 @@ export class PrismaPatientRepository implements PatientRepository {
     })
   }
 
-  async update(patient: Patient): Promise<void> {
+  async update(patient: Patient, change?: PatientChangeRecord): Promise<void> {
+    const changes = change?.changes.length ? change : undefined
     await this.prisma.patient.update({
       where: { id: patient.id },
-      data: this.toRow(patient),
+      data: {
+        ...this.toRow(patient),
+        ...(changes && {
+          changes: {
+            create: { userId: changes.userId, changes: changes.changes },
+          },
+        }),
+      },
     })
+  }
+
+  async listChanges(patientId: string): Promise<PatientChange[]> {
+    const rows = await this.prisma.patientChange.findMany({
+      where: { patientId },
+      include: { user: { select: { id: true, name: true, crmv: true } } },
+      orderBy: { changedAt: 'desc' },
+    })
+    return rows.map((row) => ({
+      id: row.id,
+      changedAt: row.changedAt,
+      user: row.user,
+      changes: row.changes as PatientFieldChange[],
+    }))
   }
 
   async findById(id: string, userId: string): Promise<Patient | null> {

@@ -9,6 +9,8 @@ import type { GetPatient } from '../application/get-patient.usecase.ts'
 import type { ListPatients } from '../application/list-patients.usecase.ts'
 import type { RegisterPatient } from '../application/register-patient.usecase.ts'
 import type { UpdatePatient } from '../application/update-patient.usecase.ts'
+import type { ListPatientChanges } from '../application/list-patient-changes.usecase.ts'
+import type { PatientChange } from '../domain/patient-change.ts'
 import type { Patient } from '../domain/patient-entity.ts'
 
 type PatientParams = { patientId: string }
@@ -40,6 +42,15 @@ function toHttp(patient: Patient) {
   }
 }
 
+function changeToHttp(change: PatientChange) {
+  return {
+    id: change.id,
+    changedAt: change.changedAt.toISOString(),
+    user: change.user,
+    changes: change.changes,
+  }
+}
+
 export class PatientController {
   constructor(
     private readonly registerPatient: RegisterPatient,
@@ -50,7 +61,21 @@ export class PatientController {
     private readonly getPatientPhoto: GetPatientPhoto,
     private readonly removePatientPhoto: RemovePatientPhoto,
     private readonly deletePatient: DeletePatient,
+    private readonly listPatientChanges: ListPatientChanges,
   ) {}
+
+  changes = async (
+    req: Request<PatientParams>,
+    res: Response<unknown, AuthLocals>,
+  ) => {
+    const result = await this.listPatientChanges.execute({
+      userId: res.locals.userId,
+      patientId: req.params.patientId,
+    })
+    if (result.isLeft()) throw result.value
+
+    return res.status(200).json(result.value.map(changeToHttp))
+  }
 
   remove = async (
     req: Request<PatientParams>,
