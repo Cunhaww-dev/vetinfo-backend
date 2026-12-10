@@ -12,6 +12,8 @@ import { diffPatient } from '../domain/patient-change.ts'
 type ChangePatientPhotoInput = {
   userId: string
   patientId: string
+  // true = o tutor dono do pet (rotas /me/pets)
+  asOwner?: boolean
   content: Buffer
 }
 
@@ -24,7 +26,9 @@ export class ChangePatientPhoto {
   async execute(
     input: ChangePatientPhotoInput,
   ): Promise<Either<DomainError, Patient>> {
-    const patient = await this.patients.findById(input.patientId, input.userId)
+    const patient = input.asOwner
+      ? await this.patients.findOwnedBy(input.patientId, input.userId)
+      : await this.patients.findById(input.patientId, input.userId)
     if (!patient) return left(new PatientNotFound(input.patientId))
 
     const contentType = detectFileType(input.content)

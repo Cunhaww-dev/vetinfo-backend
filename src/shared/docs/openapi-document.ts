@@ -10,6 +10,7 @@ import { guardianPaths } from '../../modules/guardians/infra/guardian.docs.ts'
 import { patientPaths } from '../../modules/patients/infra/patient.docs.ts'
 import { userPaths } from '../../modules/users/infra/user.docs.ts'
 import { invitePaths } from '../../modules/invites/infra/invite.docs.ts'
+import { myPetPaths } from '../../modules/my-pets/infra/my-pet.docs.ts'
 import { visitPaths } from '../../modules/visits/infra/visit.docs.ts'
 
 // O Zod gera um regex gigante para e-mail, UUID e data. O Swagger UI tenta montar
@@ -58,6 +59,7 @@ export const openApiDocument = createDocument(
         name: 'Invites',
         description: 'Convites: o tutor vira dono do pet, e o vet ganha acesso',
       },
+      { name: 'My pets', description: 'A área do tutor: os pets dele' },
       { name: 'Visits', description: 'Atendimentos, sinais vitais e SOAP' },
       {
         name: 'Medications',
@@ -87,6 +89,7 @@ export const openApiDocument = createDocument(
       ...consentPaths,
       ...sharePaths,
       ...invitePaths,
+      ...myPetPaths,
     },
   },
   { override: cleanSchema },

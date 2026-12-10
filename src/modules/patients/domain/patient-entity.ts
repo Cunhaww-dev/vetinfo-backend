@@ -23,6 +23,8 @@ type CreatePatientInput = {
   coatColor?: string | null | undefined
   birthDate: Date
   microchip?: string | null | undefined
+  // O pet que o tutor cadastra já nasce dele
+  ownerId?: string | null | undefined
 }
 
 // undefined = não mexer no campo. null = apagar o campo (o nascimento não pode ser apagado).
@@ -94,6 +96,7 @@ export class Patient {
         input.microchip?.trim() || null,
         new Date(),
         null,
+        input.ownerId ?? null,
       ),
     )
   }
