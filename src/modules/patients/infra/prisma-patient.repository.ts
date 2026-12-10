@@ -147,7 +147,8 @@ export class PrismaPatientRepository implements PatientRepository {
     return this.prisma.$transaction(async (tx) => {
       const now = new Date()
       const { count } = await tx.patient.updateMany({
-        where: { id, userId, ...LIVE },
+        // O pet com tutor dono não é apagado pelo vet: ele é do tutor
+        where: { id, userId, ownerId: null, ...LIVE },
         data: { deletedAt: now },
       })
       if (count === 0) return false
@@ -189,6 +190,7 @@ export class PrismaPatientRepository implements PatientRepository {
       microchip: row.microchip,
       createdAt: row.createdAt,
       photoKey: row.photoKey,
+      ownerId: row.ownerId,
     })
   }
 }

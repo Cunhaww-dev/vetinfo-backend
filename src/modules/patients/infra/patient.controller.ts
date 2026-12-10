@@ -39,6 +39,8 @@ function toHttp(patient: Patient) {
       ? `/patients/${patient.id}/photo?v=${patient.photoKey.split('-').pop()}`
       : null,
     createdAt: patient.createdAt.toISOString(),
+    // O tutor tem conta e é dono do pet
+    hasOwnerAccount: patient.ownerId !== null,
   }
 }
 

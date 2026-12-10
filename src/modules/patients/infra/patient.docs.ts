@@ -38,6 +38,9 @@ const patientSchema = z
       description: 'Rota da foto (pede a sessão). null = sem foto',
     }),
     createdAt: z.iso.datetime().meta({ description: 'Data do cadastro' }),
+    hasOwnerAccount: z.boolean().meta({
+      description: 'O tutor tem conta no VetInfo e é dono do pet',
+    }),
   })
   .meta({ id: 'Patient' })
 
@@ -169,7 +172,7 @@ export const patientPaths: ZodOpenApiPathsObject = {
         '204': { description: 'Paciente apagado' },
         '401': unauthorized,
         '404': error(
-          'Paciente não existe, é de outro usuário ou já foi apagado (PATIENT_NOT_FOUND)',
+          'Paciente não existe, é de outro usuário, tem tutor dono ou já foi apagado (PATIENT_NOT_FOUND)',
         ),
       },
     },
