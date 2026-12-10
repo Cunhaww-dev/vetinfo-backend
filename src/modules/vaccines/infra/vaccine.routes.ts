@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { ensureAuthenticated } from '../../../shared/http/ensure-authenticated.middleware.ts'
+import { ensureVet } from '../../../shared/http/ensure-authenticated.middleware.ts'
 import { validateBody } from '../../../shared/http/validate-body.middleware.ts'
 import { prisma } from '../../../shared/prisma/client.ts'
 import { ListDueVaccines } from '../application/list-due-vaccines.usecase.ts'
@@ -28,24 +28,24 @@ export const vaccineRouter = Router()
 
 vaccineRouter.post(
   '/patients/:patientId/vaccines',
-  ensureAuthenticated,
+  ensureVet,
   validateBody(registerVaccineSchema),
   controller.register,
 )
 vaccineRouter.get(
   '/patients/:patientId/vaccines',
-  ensureAuthenticated,
+  ensureVet,
   controller.listByPatient,
 )
 vaccineRouter.get(
   '/visits/:visitId/vaccines',
-  ensureAuthenticated,
+  ensureVet,
   controller.listByVisit,
 )
-vaccineRouter.get('/vaccines/due', ensureAuthenticated, controller.due)
+vaccineRouter.get('/vaccines/due', ensureVet, controller.due)
 vaccineRouter.patch(
   '/vaccines/:vaccineId',
-  ensureAuthenticated,
+  ensureVet,
   validateBody(updateVaccineSchema),
   controller.update,
 )

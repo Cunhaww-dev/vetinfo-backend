@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { ensureAuthenticated } from '../../../shared/http/ensure-authenticated.middleware.ts'
+import { ensureVet } from '../../../shared/http/ensure-authenticated.middleware.ts'
 import { uploadFile } from '../../../shared/http/upload-file.middleware.ts'
 import { validateBody } from '../../../shared/http/validate-body.middleware.ts'
 import { prisma } from '../../../shared/prisma/client.ts'
@@ -39,7 +39,7 @@ const controller = new PatientController(
 export const patientRouter = Router()
 
 // Todas as rotas de paciente pedem login
-patientRouter.use('/patients', ensureAuthenticated)
+patientRouter.use('/patients', ensureVet)
 
 patientRouter.post(
   '/patients',
