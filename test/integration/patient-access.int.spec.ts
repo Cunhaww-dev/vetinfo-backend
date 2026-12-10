@@ -212,6 +212,13 @@ describe('acesso ao pet', () => {
     })
     expect(updated.isRight()).toBe(true)
 
+    // A mudança fica no histórico, com o nome do B
+    const [change] = await patients.listChanges(ids.patient)
+    expect(change?.user.name).toBe('Vet B')
+    expect(change?.changes).toEqual([
+      { field: 'coatColor', from: null, to: 'Caramelo' },
+    ])
+
     const created = await new RegisterVisit(
       visits,
       new PrismaUserRepository(prisma),
