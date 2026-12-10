@@ -6,6 +6,7 @@ import type {
   CreatedInvite,
 } from '../application/create-owner-invite.usecase.ts'
 import type { PreviewInvite } from '../application/preview-invite.usecase.ts'
+import type { CreateVetInvite } from '../application/create-vet-invite.usecase.ts'
 
 type PatientParams = { patientId: string }
 type CodeParams = { code: string }
@@ -24,7 +25,21 @@ export class InviteController {
     private readonly createOwnerInvite: CreateOwnerInvite,
     private readonly previewInvite: PreviewInvite,
     private readonly acceptInvite: AcceptInvite,
+    private readonly createVetInvite: CreateVetInvite,
   ) {}
+
+  createForVet = async (
+    req: Request<PatientParams>,
+    res: Response<unknown, AuthLocals>,
+  ) => {
+    const result = await this.createVetInvite.execute({
+      userId: res.locals.userId,
+      patientId: req.params.patientId,
+    })
+    if (result.isLeft()) throw result.value
+
+    return res.status(201).json(createdInviteToHttp(result.value))
+  }
 
   createForOwner = async (
     req: Request<PatientParams>,

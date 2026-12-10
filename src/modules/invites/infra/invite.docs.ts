@@ -51,6 +51,24 @@ export const invitePaths: ZodOpenApiPathsObject = {
       },
     },
   },
+  '/me/pets/{patientId}/invites': {
+    post: {
+      tags: ['Invites'],
+      operationId: 'createVetInvite',
+      summary: 'O tutor gera o QR code para o vet',
+      description:
+        'O vet que ler o QR (ou digitar o código) ganha acesso ao pet. Vale 30 minutos e uma vez. O QR novo revoga o anterior. Só a conta de vet profissional aceita.',
+      requestParams: { path: z.object({ patientId: uuid }) },
+      responses: {
+        '201': json('O convite, com o código aberto', createdInviteSchema),
+        '401': unauthorized,
+        '403': error('A conta não é de tutor (WRONG_ACCOUNT_TYPE)'),
+        '404': error(
+          'O pet não existe ou é de outro tutor (PATIENT_NOT_FOUND)',
+        ),
+      },
+    },
+  },
   '/invites/{code}': {
     get: {
       tags: ['Invites'],
