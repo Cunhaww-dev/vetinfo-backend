@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express'
+import { maskEmail } from '../../../shared/email/mask-email.ts'
 import type { AuthLocals } from '../../../shared/http/ensure-authenticated.middleware.ts'
 import type { AcceptInvite } from '../application/accept-invite.usecase.ts'
 import type {
@@ -11,12 +12,13 @@ import type { CreateVetInvite } from '../application/create-vet-invite.usecase.t
 type PatientParams = { patientId: string }
 type CodeParams = { code: string }
 
-export function createdInviteToHttp({ invite, code }: CreatedInvite) {
+export function createdInviteToHttp({ invite, code, sentTo }: CreatedInvite) {
   return {
     id: invite.id,
     kind: invite.kind,
     code,
     expiresAt: invite.expiresAt.toISOString(),
+    ...(sentTo ? { sentTo } : {}),
   }
 }
 
@@ -68,17 +70,24 @@ export class InviteController {
         breed: patient.breed,
       },
       createdBy,
+      // O convite de dono mostra para qual e-mail foi, com parte escondida
+      sentTo:
+        invite.kind === 'owner' && patient.guardian
+          ? maskEmail(patient.guardian.email)
+          : null,
     })
   }
 
   accept = async (
-    req: Request<CodeParams>,
+    req: Request<CodeParams, unknown, { confirm?: unknown } | undefined>,
     res: Response<unknown, AuthLocals>,
   ) => {
     const result = await this.acceptInvite.execute({
       code: req.params.code,
       userId: res.locals.userId,
       userType: res.locals.userType,
+      userEmail: res.locals.userEmail,
+      confirmed: req.body?.confirm === true,
     })
     if (result.isLeft()) throw result.value
 

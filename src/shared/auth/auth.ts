@@ -10,8 +10,7 @@ import {
   safeNextPath,
   verifyEmail,
 } from '../email/auth-emails.ts'
-import { emailSender, frontendUrl } from '../email/email.ts'
-import type { Email } from '../email/email-sender.ts'
+import { deliver, frontendUrl } from '../email/email.ts'
 
 type WithToken = { token?: unknown }
 
@@ -24,19 +23,6 @@ function hideToken(body: unknown): unknown {
   const { token: _token, ...rest } = body as WithToken
   if ('session' in rest) rest.session = hideToken(rest.session) // /get-session
   return rest
-}
-
-// Sem await: a resposta não espera o Resend. Assim o tempo da resposta não
-// mostra se o e-mail existe, e uma falha no envio não derruba o pedido.
-function deliver(email: Email) {
-  emailSender()
-    .send(email)
-    .catch((error: unknown) => {
-      console.error(
-        '[email] falhou:',
-        error instanceof Error ? error.message : error,
-      )
-    })
 }
 
 const ROUTES_WITH_TOKEN = ['/sign-in/email', '/get-session', '/list-sessions']

@@ -5,7 +5,11 @@ import { WrongAccountType } from '../errors/wrong-account-type.ts'
 
 export type AccountType = 'professional' | 'student' | 'guardian'
 
-export type AuthLocals = { userId: string; userType: AccountType }
+export type AuthLocals = {
+  userId: string
+  userType: AccountType
+  userEmail: string
+}
 
 // Confere a sessão e o tipo da conta. Sem lista, qualquer tipo passa.
 function ensureSession(...types: AccountType[]) {
@@ -34,6 +38,7 @@ function ensureSession(...types: AccountType[]) {
 
     res.locals.userId = session.user.id // Evita mexer no tipo global
     res.locals.userType = userType
+    res.locals.userEmail = session.user.email
 
     next()
   }

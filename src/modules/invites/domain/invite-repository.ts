@@ -7,6 +7,8 @@ export type InvitePatient = {
   species: string
   breed: string
   ownerId: string | null
+  // O tutor que o vet cadastrou. O convite de dono vai para este e-mail.
+  guardian: { name: string; email: string } | null
 }
 
 export type InvitePreview = {
@@ -16,6 +18,8 @@ export type InvitePreview = {
 }
 
 export interface InviteRepository {
+  // Nome e CRMV de quem convida, para o e-mail do convite
+  findInviter(userId: string): Promise<{ name: string; crmv: string | null }>
   // O pet que o vet vê (patient_accesses). null = não existe ou sem acesso.
   findPatientForVet(
     patientId: string,
