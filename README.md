@@ -309,10 +309,23 @@ O código tem 10 caracteres, sem letras que confundem (0/O, 1/I/L), e vale 7 dia
 
 Dois tipos (`kind`):
 
-- **`owner`:** o vet manda o link ou o QR code ao tutor. O tutor aceita com a conta de tutor e vira o dono do pet (`ownerId`). Se o pet já tem dono, responde `409 PATIENT_ALREADY_OWNED`.
+- **`owner`:** o convite vai por e-mail para o tutor que o vet cadastrou no pet. O vet também pode mandar o link ou mostrar o QR code. Só a conta de tutor **com esse mesmo e-mail** aceita (`403 INVITE_EMAIL_MISMATCH` para outro e-mail), e só com `{ "confirm": true }`: o tutor confirma que o pet é dele e aceita que o vet continue vendo o histórico (`422 INVITE_CONFIRMATION_REQUIRED` sem isso). Ele vira o dono do pet (`ownerId`). Pet sem tutor com e-mail responde `422 GUARDIAN_EMAIL_REQUIRED`, e pet que já tem dono responde `409 PATIENT_ALREADY_OWNED`. A tela pública do convite mostra o e-mail com parte escondida (`sentTo`), para o tutor saber com qual conta entrar.
 - **`vet`:** o tutor mostra o QR code na clínica. O vet aceita com a conta de vet e ganha acesso ao pet. O acesso fica registrado com quem deu (`grantedBy`).
 
-O código tem 10 caracteres, como o do compartilhamento, e vale uma vez. O banco guarda só o hash SHA-256 do código. Um convite novo do mesmo tipo cancela o anterior do mesmo pet. Código usado, cancelado ou vencido responde `410 INVITE_NOT_AVAILABLE`. Por enquanto, o convite não vai por e-mail: o vet manda o link ou mostra o QR code.
+O código tem 10 caracteres, como o do compartilhamento, e vale uma vez. O banco guarda só o hash SHA-256 do código. Um convite novo do mesmo tipo cancela o anterior do mesmo pet. Código usado, cancelado ou vencido responde `410 INVITE_NOT_AVAILABLE`.
+
+### Pedidos de acesso (`AccessRequest`)
+
+| Método | Rota                                     | O que faz                                        |
+| ------ | ---------------------------------------- | ------------------------------------------------ |
+| POST   | `/access-requests`                       | O vet pede para ver os pets de um tutor (e-mail) |
+| GET    | `/access-requests`                       | Os pedidos que o vet fez, com a resposta         |
+| DELETE | `/access-requests/:requestId`            | O vet cancela o pedido sem resposta              |
+| GET    | `/me/access-requests`                    | O tutor vê os pedidos para o e-mail dele         |
+| POST   | `/me/access-requests/:requestId/approve` | O tutor aprova e escolhe os pets (`patientIds`)  |
+| POST   | `/me/access-requests/:requestId/decline` | O tutor recusa                                   |
+
+É o caminho contrário do QR code: o vet pede, e o tutor escolhe quais pets libera. O pedido vai por e-mail e fica guardado pelo e-mail, em minúsculas. A resposta é a mesma com ou sem conta nesse e-mail: assim o vet não descobre quem tem conta, e o tutor que criar a conta depois ainda vê o pedido. O pedido repetido devolve o mesmo, sem outro e-mail, e um vet tem no máximo 20 pedidos sem resposta (`409 TOO_MANY_PENDING_REQUESTS`). O acesso aprovado aparece na aba Veterinários do pet, com o tutor como quem deu, e sai do mesmo jeito.
 
 ### Área do tutor (`/me/pets`)
 
@@ -367,7 +380,9 @@ Separando app.ts e server.ts pois quando tivermos testes E2E com vitest o teste 
 
 **Quem não tem acesso ao pet recebe 404.** Toda busca de repositório recebe o `userId` junto com o id. Ela acha o pet quando o usuário criou o pet ou tem acesso a ele (`patient_accesses`). Sem acesso, a resposta é 404, e não 403: um 403 confirmaria que o registro existe. Com acesso, o 403 (`NOT_THE_AUTHOR`) só aparece quando o vet tenta mudar o que outro vet escreveu.
 
-**O tutor é o dono do pet, e decide quem vê.** O pet tem o `ownerId`: a conta do tutor. O tutor dá o acesso com um QR code de 30 minutos e tira quando quiser. Cada vet continua dono do que escreveu: só o autor muda o atendimento, e o prontuário não some quando o acesso sai.
+**O tutor é o dono do pet, e decide quem vê.** O pet tem o `ownerId`: a conta do tutor. O tutor dá o acesso com um QR code de 30 minutos, ou aprova o pedido de um vet, e tira quando quiser.
+
+**O vínculo entre vet e tutor usa o e-mail verificado, e não o CPF.** O convite de dono só vale para a conta com o e-mail que o vet cadastrou, e o login já exige e-mail confirmado. O CPF não provaria nada sem um serviço pago que confira o CPF com a pessoa, e guardar CPF aumenta o risco pela LGPD. Cada vet continua dono do que escreveu: só o autor muda o atendimento, e o prontuário não some quando o acesso sai.
 
 **O atendimento congela o tipo do autor (snapshot).** Na criação, o `RegisterVisit` lê o tipo do usuário no banco e copia para `authorType`. A entidade `Visit` não deixa esse campo mudar depois, e o `PATCH` ignora o campo. Se o estudante ativar o CRMV amanhã, os atendimentos de antes continuam `student`. É o mesmo padrão da nota fiscal que congela o preço: o front usa esse campo para o badge "atendimento de estudante", sem calcular nada a partir da data do CRMV.
 
