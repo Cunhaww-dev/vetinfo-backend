@@ -3,6 +3,7 @@ import type {
   PrismaClient,
 } from '../../../generated/prisma/client.ts'
 import { LIVE } from '../../../shared/prisma/not-deleted.ts'
+import { livePatientOf } from '../../../shared/prisma/patient-access.ts'
 import { GuardianConsent } from '../domain/consent-entity.ts'
 import type {
   ConsentPatient,
@@ -64,12 +65,14 @@ export class PrismaConsentRepository implements ConsentRepository {
     return row ? this.toDomain(row) : null
   }
 
+  // O vet com acesso ao pet, e não só quem cadastrou. Sem isso, a ficha do pet
+  // não abre para o vet que entrou pelo QR code do tutor.
   async findPatient(
     patientId: string,
     userId: string,
   ): Promise<ConsentPatient | null> {
     return this.prisma.patient.findFirst({
-      where: { id: patientId, userId, ...LIVE },
+      where: { id: patientId, ...livePatientOf(userId) },
       select: { id: true, guardianId: true },
     })
   }
