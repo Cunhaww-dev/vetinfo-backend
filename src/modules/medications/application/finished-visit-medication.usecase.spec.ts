@@ -22,6 +22,7 @@ const setup = (finished: boolean) => {
   const repo = {
     findVisit: async () => ({
       id: 'visit-1',
+      userId: 'vet-a', // o autor do atendimento
       visitedAt: new Date('2026-11-01T10:00:00Z'),
       finishedAt: finished ? new Date('2026-11-01T11:00:00Z') : null,
     }),
@@ -85,6 +86,25 @@ describe('Medicação de atendimento finalizado', () => {
       ).isRight(),
     ).toBe(true)
     expect((await new DeleteMedication(repo).execute(ids)).isRight()).toBe(true)
+  })
+
+  it('outro vet com acesso ao pet não prescreve, edita, encerra nem apaga', async () => {
+    const { repo, medication, changed } = setup(false)
+    const ids = { userId: 'vet-b', medicationId: medication.id }
+
+    const results = [
+      await new RegisterMedication(repo).execute({
+        ...prescription,
+        userId: 'vet-b',
+      }),
+      await new UpdateMedication(repo).execute({ ...ids, dosage: '1 mg/kg' }),
+      await new StopMedication(repo).execute(ids),
+      await new DeleteMedication(repo).execute(ids),
+    ]
+
+    for (const result of results)
+      expect(result.value).toMatchObject({ code: 'NOT_THE_AUTHOR' })
+    expect(changed()).toBe(false)
   })
 
   it('encerra o uso contínuo mesmo com o atendimento finalizado', async () => {

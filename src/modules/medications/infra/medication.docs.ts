@@ -6,6 +6,7 @@ import {
   json,
   unauthorized,
   uuid,
+  notTheAuthor,
 } from '../../../shared/docs/responses.ts'
 import { MEDICATION_ROUTES } from '../domain/medication-entity.ts'
 import {
@@ -18,6 +19,10 @@ import {
 const medicationSchema = z
   .object({
     id: uuid,
+    userId: uuid.meta({
+      description:
+        'O autor. Só ele muda o registro: o front esconde os botões quando não é o usuário logado',
+    }),
     visitId: uuid,
     name: z.string().meta({ example: 'Amoxicilina' }),
     dosage: z.string().meta({ example: '10 mg/kg' }),
@@ -66,6 +71,7 @@ export const medicationPaths: ZodOpenApiPathsObject = {
         '201': json('Medicação criada', medicationSchema),
         '400': badRequest,
         '401': unauthorized,
+        '403': notTheAuthor,
         '404': visitNotFound,
         '409': error(
           'O atendimento já foi finalizado e não muda mais (VISIT_FINISHED)',
@@ -121,6 +127,7 @@ export const medicationPaths: ZodOpenApiPathsObject = {
       responses: {
         '204': { description: 'Medicação apagada' },
         '401': unauthorized,
+        '403': notTheAuthor,
         '404': error(
           'Medicação não existe, é de outro usuário ou já foi apagada (MEDICATION_NOT_FOUND)',
         ),
@@ -143,6 +150,7 @@ export const medicationPaths: ZodOpenApiPathsObject = {
         '200': json('A medicação atualizada', medicationSchema),
         '400': badRequest,
         '401': unauthorized,
+        '403': notTheAuthor,
         '404': error(
           'Medicação não existe ou é de outro usuário (MEDICATION_NOT_FOUND)',
         ),
@@ -168,6 +176,7 @@ export const medicationPaths: ZodOpenApiPathsObject = {
         '200': json('A medicação encerrada', medicationSchema),
         '400': badRequest,
         '401': unauthorized,
+        '403': notTheAuthor,
         '404': error(
           'Medicação não existe ou é de outro usuário (MEDICATION_NOT_FOUND)',
         ),

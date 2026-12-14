@@ -4,11 +4,14 @@ import type { DomainError } from '../../../shared/errors/domain-error.ts'
 import { Phone } from '../../guardians/domain/phone.ts'
 import { CrmvRequiredForProfessional } from './errors/crmv-required-for-professional.ts'
 import { CrmvAlreadyActivated } from './errors/crmv-already-activated.ts'
+import { TypeAlreadyConfirmed } from './errors/type-already-confirmed.ts'
 import { InvalidCrmvFormat } from './errors/invalid-crmv-format.ts'
 import { InvalidProfile } from './errors/invalid-profile.ts'
+import { WrongAccountType } from '../../../shared/errors/wrong-account-type.ts'
 import { MAX_SPECIALTIES, SPECIALTIES, type Specialty } from './specialties.ts'
 
-export type UserType = 'professional' | 'student'
+// guardian = tutor: vê os próprios pets e decide quais vets têm acesso
+export type UserType = 'professional' | 'student' | 'guardian'
 
 type CreateUserInput = {
   name: string
@@ -49,12 +52,18 @@ type UserProps = {
   crmvActivatedAt: Date | null
   profile: UserProfile
   photoKey: string | null
+  // null = conta do Google que ainda não escolheu o tipo no primeiro acesso
+  typeConfirmedAt: Date | null
 }
 
-// O perfil e a foto são opcionais aqui: quem não sabe deles (o cadastro) não precisa passar
-type RestoreUserProps = Omit<UserProps, 'profile' | 'photoKey'> & {
+// O perfil, a foto e a confirmação do tipo são opcionais aqui: quem não sabe deles (o cadastro) não precisa passar
+type RestoreUserProps = Omit<
+  UserProps,
+  'profile' | 'photoKey' | 'typeConfirmedAt'
+> & {
   profile?: UserProfile
   photoKey?: string | null
+  typeConfirmedAt?: Date | null
 }
 
 const EMPTY_PROFILE: UserProfile = {
@@ -87,6 +96,7 @@ export class User {
   readonly crmvActivatedAt: Date | null
   readonly profile: UserProfile
   readonly photoKey: string | null
+  readonly typeConfirmedAt: Date | null
 
   private constructor(props: UserProps) {
     this.id = props.id
@@ -98,6 +108,7 @@ export class User {
     this.crmvActivatedAt = props.crmvActivatedAt
     this.profile = props.profile
     this.photoKey = props.photoKey
+    this.typeConfirmedAt = props.typeConfirmedAt
   }
 
   private get props(): UserProps {
@@ -126,12 +137,36 @@ export class User {
         crmvActivatedAt: input.type === 'professional' ? now : null,
         profile: EMPTY_PROFILE,
         photoKey: null,
+        typeConfirmedAt: now, // quem se cadastra com senha escolhe o tipo no form
       }),
     )
   }
 
+  // Primeiro acesso da conta criada pelo Google: ela nasce estudante.
+  // Com o CRMV, vira profissional (mesma validação do activateCrmv). Sem ele, segue estudante.
+  // Com guardian, vira tutor (o CRMV não conta).
+  confirmType(
+    crmv: string | null,
+    guardian = false,
+  ): Either<DomainError, User> {
+    if (this.typeConfirmedAt) return left(new TypeAlreadyConfirmed())
+
+    const now = new Date()
+    if (guardian)
+      return right(
+        new User({ ...this.props, type: 'guardian', typeConfirmedAt: now }),
+      )
+    if (!crmv) return right(new User({ ...this.props, typeConfirmedAt: now }))
+
+    const activated = this.activateCrmv(crmv)
+    if (activated.isLeft()) return left(activated.value)
+    return right(new User({ ...activated.value.props, typeConfirmedAt: now }))
+  }
+
   activateCrmv(crmv: string): Either<DomainError, User> {
     if (this.type === 'professional') return left(new CrmvAlreadyActivated())
+    // Só o estudante vira profissional. A conta de tutor não tem CRMV.
+    if (this.type === 'guardian') return left(new WrongAccountType())
 
     const normalized = crmv.trim().toUpperCase()
     if (!CRMV_FORMAT.test(normalized))
@@ -217,6 +252,7 @@ export class User {
       ...props,
       profile: props.profile ?? EMPTY_PROFILE,
       photoKey: props.photoKey ?? null,
+      typeConfirmedAt: props.typeConfirmedAt ?? null,
     })
   }
 }

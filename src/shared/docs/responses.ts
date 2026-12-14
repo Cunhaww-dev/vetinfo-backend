@@ -38,3 +38,7 @@ export const badRequest = json(
 )
 
 export const unauthorized = error('Sem sessão (UNAUTHORIZED)')
+
+export const notTheAuthor = error(
+  'O vet vê o registro, mas não é o autor dele (NOT_THE_AUTHOR)',
+)

@@ -11,6 +11,7 @@ type RegisterUserInput = {
   password: string
   type: UserType
   crmv?: string
+  returnTo?: string | null
 }
 
 export class RegisterUser {
@@ -36,6 +37,7 @@ export class RegisterUser {
     const signedUp = await this.authProvider.signUp(
       result.value,
       input.password,
+      input.returnTo ?? null,
     )
     if (signedUp.isLeft()) return left(signedUp.value)
 

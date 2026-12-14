@@ -1,5 +1,6 @@
 import { type Either, left, right } from '../../../shared/either/either.ts'
 import type { DomainError } from '../../../shared/errors/domain-error.ts'
+import { NotTheAuthor } from '../../../shared/errors/not-the-author.ts'
 import { MedicationNotFound } from '../domain/errors/medication-not-found.ts'
 import type { Medication } from '../domain/medication-entity.ts'
 import type { MedicationRepository } from '../domain/medication-repository.ts'
@@ -23,6 +24,7 @@ export class StopMedication {
       input.userId,
     )
     if (!medication) return left(new MedicationNotFound(input.medicationId))
+    if (medication.userId !== input.userId) return left(new NotTheAuthor())
 
     const today = new Date(new Date().toISOString().slice(0, 10))
     const result = medication.stop(input.stoppedAt ?? today)

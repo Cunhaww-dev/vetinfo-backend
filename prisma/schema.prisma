@@ -15,6 +15,7 @@ datasource db {
 enum UserType {
   professional
   student
+  guardian // tutor: vê os próprios pets e escolhe os vets que têm acesso
 }
 
 model User {
@@ -26,6 +27,9 @@ model User {
   type              UserType
   crmv              String?
   crmvActivatedAt   DateTime?          @map("crmv_activated_at")
+  // Quando a pessoa escolheu entre estudante e profissional. null = conta criada
+  // pelo Google, que ainda não passou pelo primeiro acesso.
+  typeConfirmedAt   DateTime?          @map("type_confirmed_at")
   // O perfil que o próprio vet edita. Tudo opcional, menos o nome.
   phone             String?
   clinic            String?
@@ -39,7 +43,10 @@ model User {
   sessions          Session[]
   accounts          Account[]
   guardians         Guardian[]
-  patients          Patient[]
+  patients          Patient[]          @relation("PatientCreator")
+  ownedPatients     Patient[]          @relation("PatientOwner")
+  invitesCreated    PatientInvite[]    @relation("InviteCreatedBy")
+  invitesUsed       PatientInvite[]    @relation("InviteUsedBy")
   visits            Visit[]
   medications       Medication[]
   vaccines          Vaccine[]
@@ -47,6 +54,10 @@ model User {
   consents          GuardianConsent[]
   shares            Share[]
   notificationReads NotificationRead[]
+  patientAccesses   PatientAccess[]    @relation("PatientAccessUser")
+  accessesGranted   PatientAccess[]    @relation("PatientAccessGrantedBy")
+  accessRequests    AccessRequest[]    @relation("AccessRequestVet")
+  patientChanges    PatientChange[]
 
   @@map("users")
 }
@@ -175,10 +186,15 @@ model GuardianAddress {
   @@map("guardian_addresses")
 }
 
+// O userId é quem cadastrou. Quem vê o pet está no patient_accesses.
+// O ownerId é a conta do tutor dono do pet. null = o tutor ainda não tem conta.
 model Patient {
   id         String            @id @default(uuid())
   userId     String            @map("user_id")
-  user       User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user       User              @relation("PatientCreator", fields: [userId], references: [id], onDelete: Restrict)
+  ownerId    String?           @map("owner_id")
+  owner      User?             @relation("PatientOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  ownedAt    DateTime?         @map("owned_at")
   guardianId String?           @map("guardian_id")
   guardian   Guardian?         @relation(fields: [guardianId], references: [id], onDelete: SetNull)
   breedId    String            @map("breed_id")
@@ -198,12 +214,79 @@ model Patient {
   vaccines   Vaccine[]
   consents   GuardianConsent[]
   shareItems ShareItem[]
+  accesses   PatientAccess[]
+  changes    PatientChange[]
+  invites    PatientInvite[]
 
   // O microchip é único entre os pacientes vivos de um usuário: o mesmo animal pode
   // ter cadastro em 2 clínicas. Índice parcial (WHERE deleted_at IS NULL), na migration.
   @@index([userId])
+  @@index([ownerId])
   @@index([guardianId])
   @@map("patients")
+}
+
+// Quem pode ver o pet. Ver não é editar: o atendimento, a medicação, a vacina
+// e o anexo só mudam pelo autor. Tirar o acesso só preenche o revokedAt.
+// Só um acesso ativo por pet e usuário: índice parcial (WHERE revoked_at IS NULL), na migration.
+model PatientAccess {
+  id          String    @id @default(uuid())
+  patientId   String    @map("patient_id")
+  patient     Patient   @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  userId      String    @map("user_id")
+  user        User      @relation("PatientAccessUser", fields: [userId], references: [id], onDelete: Restrict)
+  grantedById String    @map("granted_by_id")
+  grantedBy   User      @relation("PatientAccessGrantedBy", fields: [grantedById], references: [id], onDelete: Restrict)
+  grantedAt   DateTime  @default(now()) @map("granted_at")
+  revokedAt   DateTime? @map("revoked_at")
+
+  @@index([userId])
+  @@index([patientId])
+  @@map("patient_accesses")
+}
+
+// owner = o vet convida o tutor para ser o dono do pet (vale 7 dias).
+// vet = o tutor dá acesso a um vet, pelo QR code na clínica (vale 30 minutos).
+enum InviteKind {
+  owner
+  vet
+}
+
+// Convite de uso único. O código não fica no banco, só o hash dele (SHA-256):
+// quem lê o banco não consegue usar um convite aberto.
+model PatientInvite {
+  id          String     @id @default(uuid())
+  kind        InviteKind
+  patientId   String     @map("patient_id")
+  patient     Patient    @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  createdById String     @map("created_by_id")
+  createdBy   User       @relation("InviteCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  codeHash    String     @unique @map("code_hash")
+  expiresAt   DateTime   @map("expires_at")
+  usedAt      DateTime?  @map("used_at")
+  usedById    String?    @map("used_by_id")
+  usedBy      User?      @relation("InviteUsedBy", fields: [usedById], references: [id], onDelete: Restrict)
+  revokedAt   DateTime?  @map("revoked_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+
+  @@index([patientId])
+  @@map("patient_invites")
+}
+
+// Cada mudança nos dados do pet, com quem mudou. Vários vets editam o mesmo pet,
+// então o histórico mostra quem mudou o quê. Nunca muda e nunca é apagado.
+// changes: lista de { field, from, to }
+model PatientChange {
+  id        String   @id @default(uuid())
+  patientId String   @map("patient_id")
+  patient   Patient  @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  changes   Json
+  changedAt DateTime @default(now()) @map("changed_at")
+
+  @@index([patientId, changedAt])
+  @@map("patient_changes")
 }
 
 // Atendimento. O userId é o autor (criado_por do DER) e também o escopo.
@@ -446,4 +529,29 @@ model NotificationRead {
 
   @@id([userId, key])
   @@map("notification_reads")
+}
+
+// O vet pede para ver os pets de um tutor, pelo e-mail dele. O pedido fica
+// guardado pelo e-mail: o tutor vê quando entrar, mesmo que crie a conta depois.
+// Assim o vet não descobre se um e-mail tem conta. O tutor escolhe os pets.
+enum AccessRequestStatus {
+  pending
+  approved
+  declined
+  cancelled
+}
+
+model AccessRequest {
+  id            String              @id @default(uuid())
+  vetId         String              @map("vet_id")
+  vet           User                @relation("AccessRequestVet", fields: [vetId], references: [id], onDelete: Restrict)
+  guardianEmail String              @map("guardian_email") // sempre em minúsculas
+  message       String?
+  status        AccessRequestStatus @default(pending)
+  createdAt     DateTime            @default(now()) @map("created_at")
+  decidedAt     DateTime?           @map("decided_at")
+
+  @@index([guardianEmail])
+  @@index([vetId])
+  @@map("access_requests")
 }

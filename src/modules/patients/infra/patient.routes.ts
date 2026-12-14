@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { ensureAuthenticated } from '../../../shared/http/ensure-authenticated.middleware.ts'
+import { ensureVet } from '../../../shared/http/ensure-authenticated.middleware.ts'
 import { uploadFile } from '../../../shared/http/upload-file.middleware.ts'
 import { validateBody } from '../../../shared/http/validate-body.middleware.ts'
 import { prisma } from '../../../shared/prisma/client.ts'
@@ -12,6 +12,7 @@ import { GetPatient } from '../application/get-patient.usecase.ts'
 import { ListPatients } from '../application/list-patients.usecase.ts'
 import { RegisterPatient } from '../application/register-patient.usecase.ts'
 import { UpdatePatient } from '../application/update-patient.usecase.ts'
+import { ListPatientChanges } from '../application/list-patient-changes.usecase.ts'
 import {
   registerPatientSchema,
   updatePatientSchema,
@@ -32,12 +33,13 @@ const controller = new PatientController(
   new GetPatientPhoto(patientRepository, fileStorage),
   new RemovePatientPhoto(patientRepository, fileStorage),
   new DeletePatient(patientRepository),
+  new ListPatientChanges(patientRepository),
 )
 
 export const patientRouter = Router()
 
 // Todas as rotas de paciente pedem login
-patientRouter.use('/patients', ensureAuthenticated)
+patientRouter.use('/patients', ensureVet)
 
 patientRouter.post(
   '/patients',
@@ -52,6 +54,7 @@ patientRouter.patch(
   controller.update,
 )
 patientRouter.delete('/patients/:patientId', controller.remove)
+patientRouter.get('/patients/:patientId/changes', controller.changes)
 patientRouter.put(
   '/patients/:patientId/photo',
   uploadFile(MAX_PHOTO_SIZE_MB),

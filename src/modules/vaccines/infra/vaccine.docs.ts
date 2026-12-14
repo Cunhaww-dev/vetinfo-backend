@@ -6,6 +6,7 @@ import {
   json,
   unauthorized,
   uuid,
+  notTheAuthor,
 } from '../../../shared/docs/responses.ts'
 import {
   dueVaccinesQuerySchema,
@@ -16,6 +17,10 @@ import {
 const vaccineSchema = z
   .object({
     id: uuid,
+    userId: uuid.meta({
+      description:
+        'O autor. Só ele muda o registro: o front esconde os botões quando não é o usuário logado',
+    }),
     patientId: uuid,
     visitId: uuid
       .nullable()
@@ -69,6 +74,7 @@ export const vaccinePaths: ZodOpenApiPathsObject = {
         '201': json('Vacina criada', vaccineSchema),
         '400': badRequest,
         '401': unauthorized,
+        '403': notTheAuthor,
         '404': error(
           'Paciente (PATIENT_NOT_FOUND) ou atendimento (VISIT_NOT_FOUND) não existe. Atendimento de outro paciente também dá VISIT_NOT_FOUND',
         ),
@@ -137,6 +143,7 @@ export const vaccinePaths: ZodOpenApiPathsObject = {
         '200': json('A vacina atualizada', vaccineSchema),
         '400': badRequest,
         '401': unauthorized,
+        '403': notTheAuthor,
         '404': error(
           'Vacina não existe ou é de outro usuário (VACCINE_NOT_FOUND)',
         ),

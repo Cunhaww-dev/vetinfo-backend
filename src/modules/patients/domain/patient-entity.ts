@@ -23,6 +23,8 @@ type CreatePatientInput = {
   coatColor?: string | null | undefined
   birthDate: Date
   microchip?: string | null | undefined
+  // O pet que o tutor cadastra já nasce dele
+  ownerId?: string | null | undefined
 }
 
 // undefined = não mexer no campo. null = apagar o campo (o nascimento não pode ser apagado).
@@ -50,6 +52,7 @@ type RestorePatientProps = {
   microchip: string | null
   photoKey: string | null
   createdAt: Date
+  ownerId?: string | null
 }
 
 function isInTheFuture(date: Date | null): boolean {
@@ -71,6 +74,8 @@ export class Patient {
     readonly microchip: string | null,
     readonly createdAt: Date,
     readonly photoKey: string | null, // onde a foto está no storage. null = sem foto
+    // A conta do tutor dono do pet. null = o tutor ainda não tem conta.
+    readonly ownerId: string | null = null,
   ) {}
 
   static create(input: CreatePatientInput): Either<DomainError, Patient> {
@@ -91,6 +96,7 @@ export class Patient {
         input.microchip?.trim() || null,
         new Date(),
         null,
+        input.ownerId ?? null,
       ),
     )
   }
@@ -117,6 +123,7 @@ export class Patient {
           : changes.microchip?.trim() || null,
         this.createdAt,
         this.photoKey,
+        this.ownerId,
       ),
     )
   }
@@ -135,6 +142,7 @@ export class Patient {
       props.microchip,
       props.createdAt,
       props.photoKey,
+      props.ownerId ?? null,
     )
   }
 

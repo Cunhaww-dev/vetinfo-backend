@@ -1,5 +1,6 @@
 import { type Either, left, right } from '../../../shared/either/either.ts'
 import type { DomainError } from '../../../shared/errors/domain-error.ts'
+import { NotTheAuthor } from '../../../shared/errors/not-the-author.ts'
 import { VisitNotFound } from '../domain/errors/visit-not-found.ts'
 import type {
   Visit,
@@ -20,8 +21,8 @@ export class UpdateVisit {
 
     const visit = await this.visits.findById(visitId, userId)
     if (!visit) return left(new VisitNotFound(visitId))
+    if (visit.userId !== userId) return left(new NotTheAuthor())
 
-    // O paciente é do mesmo usuário, porque o atendimento é
     const patient = await this.visits.findPatient(visit.patientId, userId)
     if (!patient) return left(new VisitNotFound(visitId))
 

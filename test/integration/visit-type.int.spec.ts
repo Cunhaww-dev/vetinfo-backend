@@ -43,6 +43,7 @@ beforeAll(async () => {
       name: 'Thor',
       sex: 'male',
       birthDate: new Date('2020-01-01'),
+      accesses: { create: { userId: VET, grantedById: VET } },
     },
   })
   const visit = (id: string, type: 'consultation' | 'vaccination') =>

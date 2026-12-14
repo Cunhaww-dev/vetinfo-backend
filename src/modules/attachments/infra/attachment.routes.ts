@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { ensureAuthenticated } from '../../../shared/http/ensure-authenticated.middleware.ts'
+import { ensureVet } from '../../../shared/http/ensure-authenticated.middleware.ts'
 import { uploadFile } from '../../../shared/http/upload-file.middleware.ts'
 import { validateBody } from '../../../shared/http/validate-body.middleware.ts'
 import { prisma } from '../../../shared/prisma/client.ts'
@@ -29,36 +29,32 @@ const controller = new AttachmentController(
 
 export const attachmentRouter = Router()
 
-attachmentRouter.get(
-  '/attachment-types',
-  ensureAuthenticated,
-  controller.listTypes,
-)
+attachmentRouter.get('/attachment-types', ensureVet, controller.listTypes)
 // O login vem antes do upload: sem sessão, o arquivo nem chega a ser lido
 attachmentRouter.post(
   '/visits/:visitId/attachments',
-  ensureAuthenticated,
+  ensureVet,
   uploadFile(MAX_ATTACHMENT_SIZE_MB),
   validateBody(uploadAttachmentSchema),
   controller.upload,
 )
 attachmentRouter.get(
   '/visits/:visitId/attachments',
-  ensureAuthenticated,
+  ensureVet,
   controller.listByVisit,
 )
 attachmentRouter.get(
   '/patients/:patientId/attachments',
-  ensureAuthenticated,
+  ensureVet,
   controller.listByPatient,
 )
 attachmentRouter.get(
   '/attachments/:attachmentId/file',
-  ensureAuthenticated,
+  ensureVet,
   controller.download,
 )
 attachmentRouter.delete(
   '/attachments/:attachmentId',
-  ensureAuthenticated,
+  ensureVet,
   controller.remove,
 )

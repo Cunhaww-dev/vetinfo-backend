@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { ensureAuthenticated } from '../../../shared/http/ensure-authenticated.middleware.ts'
+import { ensureVet } from '../../../shared/http/ensure-authenticated.middleware.ts'
 import { validateBody } from '../../../shared/http/validate-body.middleware.ts'
 import { prisma } from '../../../shared/prisma/client.ts'
 import { PrismaUserRepository } from '../../users/infra/prisma-user.repository.ts'
@@ -32,39 +32,27 @@ const controller = new VisitController(
 export const visitRouter = Router()
 
 // Todas as rotas de atendimento pedem login. Algumas começam com /patients,
-// por isso o ensureAuthenticated fica em cada rota, e não num use('/visits').
+// por isso o ensureVet fica em cada rota, e não num use('/visits').
 visitRouter.post(
   '/patients/:patientId/visits',
-  ensureAuthenticated,
+  ensureVet,
   validateBody(registerVisitSchema),
   controller.register,
 )
-visitRouter.get(
-  '/patients/:patientId/visits',
-  ensureAuthenticated,
-  controller.list,
-)
+visitRouter.get('/patients/:patientId/visits', ensureVet, controller.list)
 visitRouter.get(
   '/patients/:patientId/vital-signs/latest',
-  ensureAuthenticated,
+  ensureVet,
   controller.latestVitalSigns,
 )
-visitRouter.get('/visits', ensureAuthenticated, controller.search)
+visitRouter.get('/visits', ensureVet, controller.search)
 // Antes do /visits/:visitId, senão o Express lê "recent" como um visitId
-visitRouter.get(
-  '/visits/recent',
-  ensureAuthenticated,
-  controller.recentPatients,
-)
-visitRouter.get('/visits/:visitId', ensureAuthenticated, controller.show)
+visitRouter.get('/visits/recent', ensureVet, controller.recentPatients)
+visitRouter.get('/visits/:visitId', ensureVet, controller.show)
 visitRouter.patch(
   '/visits/:visitId',
-  ensureAuthenticated,
+  ensureVet,
   validateBody(updateVisitSchema),
   controller.update,
 )
-visitRouter.post(
-  '/visits/:visitId/finish',
-  ensureAuthenticated,
-  controller.finish,
-)
+visitRouter.post('/visits/:visitId/finish', ensureVet, controller.finish)

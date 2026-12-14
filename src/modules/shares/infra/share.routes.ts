@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { ensureAuthenticated } from '../../../shared/http/ensure-authenticated.middleware.ts'
+import { ensureVet } from '../../../shared/http/ensure-authenticated.middleware.ts'
 import { validateBody } from '../../../shared/http/validate-body.middleware.ts'
 import { prisma } from '../../../shared/prisma/client.ts'
 import { fileStorage } from '../../../shared/storage/storage.ts'
@@ -35,17 +35,13 @@ export const shareRouter = Router()
 // Do veterinário: pedem login
 shareRouter.post(
   '/shares',
-  ensureAuthenticated,
+  ensureVet,
   validateBody(createShareSchema),
   controller.create,
 )
-shareRouter.get('/shares', ensureAuthenticated, controller.list)
-shareRouter.get('/shares/:shareId', ensureAuthenticated, controller.show)
-shareRouter.post(
-  '/shares/:shareId/revoke',
-  ensureAuthenticated,
-  controller.revoke,
-)
+shareRouter.get('/shares', ensureVet, controller.list)
+shareRouter.get('/shares/:shareId', ensureVet, controller.show)
+shareRouter.post('/shares/:shareId/revoke', ensureVet, controller.revoke)
 
 // Públicas: o código é a chave. Somente leitura
 shareRouter.get('/public/shares/:code', controller.access)

@@ -12,11 +12,15 @@ import { RemoveUserPhoto } from '../application/remove-user-photo.usecase.ts'
 import { UpdateUserProfile } from '../application/update-user-profile.usecase.ts'
 import {
   activateCrmvSchema,
+  confirmTypeSchema,
+  setPasswordSchema,
   registerUserSchema,
   updateProfileSchema,
 } from '../user.schema.ts'
 import { RegisterUser } from '../application/register-user.usecase.ts'
 import { ActivateCrmv } from '../application/activate-crmv.usecase.ts'
+import { ConfirmUserType } from '../application/confirm-user-type.usecase.ts'
+import { SetUserPassword } from '../application/set-user-password.usecase.ts'
 import { BetterAuthProvider } from './better-auth-provider.ts'
 import { PrismaUserRepository } from './prisma-user.repository.ts'
 import { UserController } from './user.controller.ts'
@@ -32,6 +36,8 @@ const controller = new UserController(
   new ChangeUserPhoto(userRepository, fileStorage),
   new GetUserPhoto(userRepository, fileStorage),
   new RemoveUserPhoto(userRepository, fileStorage),
+  new ConfirmUserType(userRepository),
+  new SetUserPassword(authProvider),
 )
 
 export const userRouter = Router()
@@ -65,6 +71,22 @@ userRouter.patch(
   ensureAuthenticated,
   validateBody(activateCrmvSchema),
   controller.activateCrmv,
+)
+
+// Primeiro acesso de quem entrou pelo Google: escolhe estudante ou profissional
+userRouter.post(
+  '/users/me/type',
+  ensureAuthenticated,
+  validateBody(confirmTypeSchema),
+  controller.confirmType,
+)
+
+// Quem entrou pelo Google cria a primeira senha
+userRouter.post(
+  '/users/me/password',
+  ensureAuthenticated,
+  validateBody(setPasswordSchema),
+  controller.setPassword,
 )
 
 // Esta é a parte mais importante do passo. Este arquivo é o único lugar onde as peças se encontram. É aqui que a porta (AuthProvider) recebe o adaptador real (BetterAuthProvider).

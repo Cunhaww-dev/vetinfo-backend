@@ -7,10 +7,13 @@ import { InvalidPhotoType } from '../domain/errors/invalid-photo-type.ts'
 import { PatientNotFound } from '../domain/errors/patient-not-found.ts'
 import type { Patient } from '../domain/patient-entity.ts'
 import type { PatientRepository } from '../domain/patient-repository.ts'
+import { diffPatient } from '../domain/patient-change.ts'
 
 type ChangePatientPhotoInput = {
   userId: string
   patientId: string
+  // true = o tutor dono do pet (rotas /me/pets)
+  asOwner?: boolean
   content: Buffer
 }
 
@@ -23,7 +26,9 @@ export class ChangePatientPhoto {
   async execute(
     input: ChangePatientPhotoInput,
   ): Promise<Either<DomainError, Patient>> {
-    const patient = await this.patients.findById(input.patientId, input.userId)
+    const patient = input.asOwner
+      ? await this.patients.findOwnedBy(input.patientId, input.userId)
+      : await this.patients.findById(input.patientId, input.userId)
     if (!patient) return left(new PatientNotFound(input.patientId))
 
     const contentType = detectFileType(input.content)
@@ -35,7 +40,10 @@ export class ChangePatientPhoto {
     await this.storage.save(photoKey, input.content, contentType)
 
     const updated = patient.changePhoto(photoKey)
-    await this.patients.update(updated)
+    await this.patients.update(updated, {
+      userId: input.userId,
+      changes: diffPatient(patient, updated),
+    })
 
     // A foto antiga só sai depois que o banco aponta para a nova
     if (patient.photoKey) await this.storage.remove(patient.photoKey)

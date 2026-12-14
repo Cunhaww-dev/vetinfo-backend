@@ -7,11 +7,11 @@ import type {
   MedicationRepository,
   MedicationVisit,
 } from '../domain/medication-repository.ts'
+import { LIVE_IN_VISIT } from '../../../shared/prisma/not-deleted.ts'
 import {
-  LIVE,
-  LIVE_IN_VISIT,
-  LIVE_VISIT,
-} from '../../../shared/prisma/not-deleted.ts'
+  livePatientOf,
+  liveVisitOf,
+} from '../../../shared/prisma/patient-access.ts'
 
 // A mais nova primeiro. Com o mesmo início, ganha a última cadastrada
 const NEWEST_FIRST = [
@@ -43,14 +43,14 @@ export class PrismaMedicationRepository implements MedicationRepository {
 
   async findById(id: string, userId: string): Promise<Medication | null> {
     const row = await this.prisma.medication.findFirst({
-      where: { id, userId, ...LIVE_IN_VISIT },
+      where: { id, deletedAt: null, visit: liveVisitOf(userId) },
     })
     return row ? this.toDomain(row) : null
   }
 
   async listByVisit(visitId: string, userId: string): Promise<Medication[]> {
     const rows = await this.prisma.medication.findMany({
-      where: { visitId, userId, ...LIVE_IN_VISIT },
+      where: { visitId, deletedAt: null, visit: liveVisitOf(userId) },
       orderBy: NEWEST_FIRST,
     })
     return rows.map((row) => this.toDomain(row))
@@ -62,7 +62,7 @@ export class PrismaMedicationRepository implements MedicationRepository {
     userId: string,
   ): Promise<Medication[]> {
     const rows = await this.prisma.medication.findMany({
-      where: { userId, deletedAt: null, visit: { patientId, ...LIVE_VISIT } },
+      where: { deletedAt: null, visit: { patientId, ...liveVisitOf(userId) } },
       orderBy: NEWEST_FIRST,
     })
     return rows.map((row) => this.toDomain(row))
@@ -73,12 +73,12 @@ export class PrismaMedicationRepository implements MedicationRepository {
     userId: string,
   ): Promise<MedicationVisit | null> {
     return this.prisma.visit.findFirst({
-      where: { id: visitId, userId, ...LIVE_VISIT },
-      select: { id: true, visitedAt: true, finishedAt: true },
+      where: { id: visitId, ...liveVisitOf(userId) },
+      select: { id: true, userId: true, visitedAt: true, finishedAt: true },
     })
   }
 
-  // Soft delete: marca a data. false = não existe, é de outro usuário ou já foi apagado
+  // Soft delete: marca a data. Só o autor. false = não existe, é de outro usuário ou já foi apagado
   async softDelete(id: string, userId: string): Promise<boolean> {
     const { count } = await this.prisma.medication.updateMany({
       where: { id, userId, ...LIVE_IN_VISIT },
@@ -89,7 +89,7 @@ export class PrismaMedicationRepository implements MedicationRepository {
 
   async patientExists(patientId: string, userId: string): Promise<boolean> {
     const count = await this.prisma.patient.count({
-      where: { id: patientId, userId, ...LIVE },
+      where: { id: patientId, ...livePatientOf(userId) },
     })
     return count > 0
   }

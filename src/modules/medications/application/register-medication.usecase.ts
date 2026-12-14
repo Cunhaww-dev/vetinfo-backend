@@ -1,5 +1,6 @@
 import { type Either, left, right } from '../../../shared/either/either.ts'
 import type { DomainError } from '../../../shared/errors/domain-error.ts'
+import { NotTheAuthor } from '../../../shared/errors/not-the-author.ts'
 import { VisitFinished } from '../../visits/domain/errors/visit-finished.ts'
 import { VisitNotFound } from '../../visits/domain/errors/visit-not-found.ts'
 import {
@@ -29,6 +30,7 @@ export class RegisterMedication {
   ): Promise<Either<DomainError, Medication>> {
     const visit = await this.medications.findVisit(input.visitId, input.userId)
     if (!visit) return left(new VisitNotFound(input.visitId))
+    if (visit.userId !== input.userId) return left(new NotTheAuthor())
     if (visit.finishedAt) return left(new VisitFinished())
 
     // Sem data de início, a medicação começa no dia do atendimento

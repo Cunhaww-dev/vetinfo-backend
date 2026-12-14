@@ -89,6 +89,7 @@ beforeAll(async () => {
       sex: 'male',
       birthDate: new Date('2020-01-01'),
       microchip: MICROCHIP,
+      accesses: { create: { userId: VET, grantedById: VET } },
     },
   })
   await prisma.visit.create({

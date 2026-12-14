@@ -7,11 +7,11 @@ import type {
   AttachmentRepository,
   AttachmentType,
 } from '../domain/attachment-repository.ts'
+import { LIVE_IN_VISIT } from '../../../shared/prisma/not-deleted.ts'
 import {
-  LIVE,
-  LIVE_IN_VISIT,
-  LIVE_VISIT,
-} from '../../../shared/prisma/not-deleted.ts'
+  livePatientOf,
+  liveVisitOf,
+} from '../../../shared/prisma/patient-access.ts'
 
 export class PrismaAttachmentRepository implements AttachmentRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -35,14 +35,14 @@ export class PrismaAttachmentRepository implements AttachmentRepository {
 
   async findById(id: string, userId: string): Promise<Attachment | null> {
     const row = await this.prisma.attachment.findFirst({
-      where: { id, userId, ...LIVE_IN_VISIT },
+      where: { id, deletedAt: null, visit: liveVisitOf(userId) },
     })
     return row ? this.toDomain(row) : null
   }
 
   async listByVisit(visitId: string, userId: string): Promise<Attachment[]> {
     const rows = await this.prisma.attachment.findMany({
-      where: { visitId, userId, ...LIVE_IN_VISIT },
+      where: { visitId, deletedAt: null, visit: liveVisitOf(userId) },
       orderBy: { createdAt: 'desc' },
     })
     return rows.map((row) => this.toDomain(row))
@@ -54,7 +54,7 @@ export class PrismaAttachmentRepository implements AttachmentRepository {
     userId: string,
   ): Promise<Attachment[]> {
     const rows = await this.prisma.attachment.findMany({
-      where: { userId, deletedAt: null, visit: { patientId, ...LIVE_VISIT } },
+      where: { deletedAt: null, visit: { patientId, ...liveVisitOf(userId) } },
       orderBy: { createdAt: 'desc' },
     })
     return rows.map((row) => this.toDomain(row))
@@ -62,9 +62,20 @@ export class PrismaAttachmentRepository implements AttachmentRepository {
 
   async visitExists(visitId: string, userId: string): Promise<boolean> {
     const count = await this.prisma.visit.count({
-      where: { id: visitId, userId, ...LIVE_VISIT },
+      where: { id: visitId, ...liveVisitOf(userId) },
     })
     return count > 0
+  }
+
+  async findVisitAuthor(
+    visitId: string,
+    userId: string,
+  ): Promise<string | null> {
+    const row = await this.prisma.visit.findFirst({
+      where: { id: visitId, ...liveVisitOf(userId) },
+      select: { userId: true },
+    })
+    return row?.userId ?? null
   }
 
   // Soft delete: marca a data. O arquivo fica no storage (prontuário).
@@ -79,7 +90,7 @@ export class PrismaAttachmentRepository implements AttachmentRepository {
 
   async patientExists(patientId: string, userId: string): Promise<boolean> {
     const count = await this.prisma.patient.count({
-      where: { id: patientId, userId, ...LIVE },
+      where: { id: patientId, ...livePatientOf(userId) },
     })
     return count > 0
   }

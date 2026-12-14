@@ -16,6 +16,9 @@ import { notificationRouter } from './modules/notifications/infra/notification.r
 import { medicationRouter } from './modules/medications/infra/medication.routes.ts'
 import { errorHandler } from './shared/http/error-handler.middleware.ts'
 import { routeNotFound } from './shared/http/route-not-found.middleware.ts'
+import { inviteRouter } from './modules/invites/infra/invite.routes.ts'
+import { accessRequestRouter } from './modules/access-requests/infra/access-request.routes.ts'
+import { myPetRouter } from './modules/my-pets/infra/my-pet.routes.ts'
 import { docsRouter } from './shared/docs/docs.routes.ts'
 
 const app = express()
@@ -33,8 +36,11 @@ app.use(notificationRouter)
 app.use(attachmentRouter)
 app.use(consentRouter)
 app.use(shareRouter)
+app.use(accessRequestRouter)
+app.use(inviteRouter) // Antes do patientRouter: /patients/:patientId/invites é dele
 app.use(visitRouter) // Antes do patientRouter: as rotas /patients/:patientId/visits são dele
 app.use(patientRouter)
+app.use(myPetRouter)
 app.use(routeNotFound) // Nenhuma rota acima respondeu
 app.use(errorHandler) // Sempre o último. Pega os erros de todas as rotas acima
 

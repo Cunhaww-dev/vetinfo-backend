@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { ensureAuthenticated } from '../../../shared/http/ensure-authenticated.middleware.ts'
+import { ensureVet } from '../../../shared/http/ensure-authenticated.middleware.ts'
 import { validateBody } from '../../../shared/http/validate-body.middleware.ts'
 import { prisma } from '../../../shared/prisma/client.ts'
 import { PrismaVaccineRepository } from '../../vaccines/infra/prisma-vaccine.repository.ts'
@@ -19,7 +19,7 @@ const controller = new NotificationController(
 
 export const notificationRouter = Router()
 
-notificationRouter.use('/notifications', ensureAuthenticated)
+notificationRouter.use('/notifications', ensureVet)
 notificationRouter.get('/notifications', controller.list)
 notificationRouter.post(
   '/notifications/read',

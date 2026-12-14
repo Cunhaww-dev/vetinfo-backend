@@ -3,6 +3,8 @@ import type { AuthLocals } from '../../../shared/http/ensure-authenticated.middl
 import type { GetUserProfile } from '../application/get-user-profile.usecase.ts'
 import type { RegisterUser } from '../application/register-user.usecase.ts'
 import type { ActivateCrmv } from '../application/activate-crmv.usecase.ts'
+import type { ConfirmUserType } from '../application/confirm-user-type.usecase.ts'
+import type { SetUserPassword } from '../application/set-user-password.usecase.ts'
 import type { ChangeUserPhoto } from '../application/change-user-photo.usecase.ts'
 import type { GetUserPhoto } from '../application/get-user-photo.usecase.ts'
 import type { RemoveUserPhoto } from '../application/remove-user-photo.usecase.ts'
@@ -19,6 +21,7 @@ function toHttp(user: User) {
     type: user.type,
     crmv: user.crmv,
     crmvActivatedAt: user.crmvActivatedAt?.toISOString() ?? null,
+    typeConfirmedAt: user.typeConfirmedAt?.toISOString() ?? null,
     ...user.profile,
     // O ?v= muda a cada foto nova: o navegador não mostra a antiga do cache
     photoUrl: user.photoKey
@@ -37,7 +40,30 @@ export class UserController {
     private readonly changeUserPhoto: ChangeUserPhoto,
     private readonly getUserPhoto: GetUserPhoto,
     private readonly removeUserPhoto: RemoveUserPhoto,
+    private readonly confirmUserType: ConfirmUserType,
+    private readonly setUserPassword: SetUserPassword,
   ) {}
+
+  setPassword = async (req: Request, res: Response<unknown, AuthLocals>) => {
+    const result = await this.setUserPassword.execute({
+      userId: res.locals.userId,
+      password: req.body.newPassword,
+    })
+    if (result.isLeft()) throw result.value
+
+    return res.status(204).send()
+  }
+
+  confirmType = async (req: Request, res: Response<unknown, AuthLocals>) => {
+    const result = await this.confirmUserType.execute({
+      userId: res.locals.userId,
+      crmv: req.body.crmv,
+      guardian: req.body.guardian,
+    })
+    if (result.isLeft()) throw result.value
+
+    return res.status(200).json(toHttp(result.value))
+  }
 
   updateProfile = async (req: Request, res: Response<unknown, AuthLocals>) => {
     const result = await this.updateUserProfile.execute({
@@ -81,7 +107,7 @@ export class UserController {
   }
 
   register = async (req: Request, res: Response) => {
-    const { name, email, password, type, crmv } = req.body
+    const { name, email, password, type, crmv, returnTo } = req.body
 
     const result = await this.registerUser.execute({
       name,
@@ -89,6 +115,7 @@ export class UserController {
       password,
       type,
       crmv,
+      returnTo,
     })
 
     // O erro segue para o errorHandler, que escolhe o status pelo type

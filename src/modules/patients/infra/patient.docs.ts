@@ -38,8 +38,45 @@ const patientSchema = z
       description: 'Rota da foto (pede a sessão). null = sem foto',
     }),
     createdAt: z.iso.datetime().meta({ description: 'Data do cadastro' }),
+    hasOwnerAccount: z.boolean().meta({
+      description: 'O tutor tem conta no VetInfo e é dono do pet',
+    }),
   })
   .meta({ id: 'Patient' })
+
+const changeValue = z.union([z.string(), z.boolean()]).nullable()
+
+export const patientChangeSchema = z
+  .object({
+    id: uuid,
+    changedAt: z.iso.datetime(),
+    user: z.object({
+      id: uuid,
+      name: z.string().meta({ example: 'Dra. Ana' }),
+      crmv: z.string().nullable().meta({ example: 'SP12345' }),
+    }),
+    changes: z.array(
+      z.object({
+        field: z.enum([
+          'name',
+          'sex',
+          'neutered',
+          'coatColor',
+          'birthDate',
+          'microchip',
+          'breed',
+          'guardianId',
+          'photo',
+        ]),
+        from: changeValue,
+        to: changeValue.meta({
+          description:
+            'A raça vai pelo nome, a data como AAAA-MM-DD, a foto como true ou false',
+        }),
+      }),
+    ),
+  })
+  .meta({ id: 'PatientChange' })
 
 const patientParams = { path: z.object({ patientId: uuid }) }
 const notFound = error(
@@ -135,8 +172,23 @@ export const patientPaths: ZodOpenApiPathsObject = {
         '204': { description: 'Paciente apagado' },
         '401': unauthorized,
         '404': error(
-          'Paciente não existe, é de outro usuário ou já foi apagado (PATIENT_NOT_FOUND)',
+          'Paciente não existe, é de outro usuário, tem tutor dono ou já foi apagado (PATIENT_NOT_FOUND)',
         ),
+      },
+    },
+  },
+  '/patients/{patientId}/changes': {
+    get: {
+      tags: ['Patients'],
+      operationId: 'listPatientChanges',
+      summary: 'Histórico de mudanças nos dados do pet',
+      description:
+        'Cada edição dos dados (e da foto), com quem mudou e quando. O mais novo primeiro. Quem tem acesso ao pet vê as mudanças de todos os vets.',
+      requestParams: patientParams,
+      responses: {
+        '200': json('As mudanças', z.array(patientChangeSchema)),
+        '401': unauthorized,
+        '404': notFound,
       },
     },
   },

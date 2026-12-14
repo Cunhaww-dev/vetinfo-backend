@@ -3,6 +3,7 @@ import { type Either, left, right } from '../../../shared/either/either.ts'
 import { auth } from '../../../shared/auth/auth.ts'
 import type { AuthProvider } from '../domain/auth-provider.ts'
 import { EmailAlreadyInUse } from '../domain/errors/email-already-in-use.ts'
+import { PasswordAlreadySet } from '../domain/errors/password-already-set.ts'
 import { User } from '../domain/user-entity.ts'
 
 // Dois cadastros ao mesmo tempo com o mesmo e-mail passam pela checagem do use case.
@@ -24,6 +25,7 @@ export class BetterAuthProvider implements AuthProvider {
   async signUp(
     user: User,
     password: string,
+    returnTo: string | null,
   ): Promise<Either<EmailAlreadyInUse, User>> {
     let signedUp
     try {
@@ -35,6 +37,8 @@ export class BetterAuthProvider implements AuthProvider {
           type: user.type,
           crmv: user.crmv,
           crmvActivatedAt: user.crmvActivatedAt,
+          // A lib põe no link do e-mail de confirmação
+          ...(returnTo ? { callbackURL: returnTo } : {}),
         },
       })
     } catch (error) {
@@ -44,10 +48,9 @@ export class BetterAuthProvider implements AuthProvider {
     }
     const { user: created, token } = signedUp
 
-    // O signUpEmail também faz login e cria uma sessão. O cookie dessa sessão
-    // nunca chega ao front, então ela ficaria válida no banco por 7 dias sem uso.
-    // O autoSignIn: false resolveria, mas ele faz a lib responder e-mail repetido
-    // com um usuário falso (201), em vez de um erro.
+    // Com requireEmailVerification, o signUpEmail não cria sessão (token null).
+    // Fica a proteção: se um dia ele criar, o cookie nunca chega ao front e a
+    // sessão ficaria válida no banco por 7 dias sem uso.
     if (token) {
       const { internalAdapter } = await auth.$context
       await internalAdapter.deleteSession(token)
@@ -62,8 +65,32 @@ export class BetterAuthProvider implements AuthProvider {
         crmv: created.crmv ?? null,
         createdAt: created.createdAt,
         crmvActivatedAt: created.crmvActivatedAt ?? null,
+        typeConfirmedAt: created.typeConfirmedAt ?? null,
       }),
     )
+  }
+
+  // O mesmo que o setPassword da lib faz por dentro. A lib só deixa chamar ele
+  // com os headers da sessão; aqui o ensureAuthenticated já conferiu a sessão.
+  async setPassword(
+    userId: string,
+    password: string,
+  ): Promise<Either<PasswordAlreadySet, void>> {
+    const { internalAdapter, password: hasher } = await auth.$context
+    const account = await internalAdapter.findCredentialAccount(userId)
+    if (account?.password) return left(new PasswordAlreadySet())
+
+    const hash = await hasher.hash(password)
+    if (account)
+      await internalAdapter.updateAccount(account.id, { password: hash })
+    else
+      await internalAdapter.linkAccount({
+        userId,
+        providerId: 'credential',
+        accountId: userId,
+        password: hash,
+      })
+    return right(undefined)
   }
 }
 

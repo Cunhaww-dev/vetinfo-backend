@@ -1,3 +1,4 @@
+import { NotTheAuthor } from '../../../shared/errors/not-the-author.ts'
 import { type Either, left, right } from '../../../shared/either/either.ts'
 import type { DomainError } from '../../../shared/errors/domain-error.ts'
 import { CpfAlreadyInUse } from '../domain/errors/cpf-already-in-use.ts'
@@ -26,6 +27,8 @@ export class UpdateGuardian {
       input.userId,
     )
     if (!guardian) return left(new GuardianNotFound(input.guardianId))
+    // Ver o tutor de um pet não é editar: só quem cadastrou muda
+    if (guardian.userId !== input.userId) return left(new NotTheAuthor())
 
     const result = guardian.update({
       name: input.name,

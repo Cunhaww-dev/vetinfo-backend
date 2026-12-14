@@ -6,6 +6,7 @@ import {
   json,
   unauthorized,
   uuid,
+  notTheAuthor,
 } from '../../../shared/docs/responses.ts'
 import {
   recentPatientsQuerySchema,
@@ -57,6 +58,19 @@ const visitSchema = z
   .object({
     id: uuid,
     patientId: uuid,
+    userId: uuid.meta({
+      description:
+        'O autor. Só ele muda o atendimento: o front esconde o editar quando não é o usuário logado',
+    }),
+    author: z
+      .object({
+        name: z.string().meta({ example: 'Dra. Ana' }),
+        crmv: z.string().nullable().meta({ example: 'SP12345' }),
+      })
+      .nullable()
+      .meta({
+        description: 'null só na resposta do cadastro (é o usuário logado)',
+      }),
     authorType: z.enum(['professional', 'student']).meta({
       description:
         'Snapshot do tipo do autor no dia do atendimento. Nunca muda. Base do badge "atendimento de estudante".',
@@ -237,6 +251,7 @@ export const visitPaths: ZodOpenApiPathsObject = {
       responses: {
         '200': json('O atendimento finalizado', visitSchema),
         '401': unauthorized,
+        '403': notTheAuthor,
         '404': visitNotFound,
         '422': vaccinationWithoutVaccine,
       },
@@ -268,6 +283,7 @@ export const visitPaths: ZodOpenApiPathsObject = {
         '200': json('O atendimento atualizado', visitSchema),
         '400': badRequest,
         '401': unauthorized,
+        '403': notTheAuthor,
         '404': visitNotFound,
         '409': error(
           'O atendimento já foi finalizado e não muda mais (VISIT_FINISHED)',

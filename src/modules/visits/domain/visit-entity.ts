@@ -46,7 +46,11 @@ type RestoreVisitProps = {
   soap: Soap
   finishedAt: Date | null
   createdAt: Date
+  author?: VisitAuthor | null
 }
+
+// Quem escreveu, para a tela mostrar. Vem do banco, nunca do pedido.
+export type VisitAuthor = { name: string; crmv: string | null }
 
 function isInTheFuture(date: Date): boolean {
   return date.getTime() > Date.now()
@@ -72,6 +76,8 @@ export class Visit {
     // null = em andamento. Finalizar não trava a edição.
     readonly finishedAt: Date | null,
     readonly createdAt: Date,
+    // O nome e o CRMV do autor. null = não carregado (ex.: logo depois do create)
+    readonly author: VisitAuthor | null = null,
   ) {}
 
   static create(input: CreateVisitInput): Either<DomainError, Visit> {
@@ -142,6 +148,7 @@ export class Visit {
         soap,
         this.finishedAt,
         this.createdAt,
+        this.author,
       ),
     )
   }
@@ -160,6 +167,7 @@ export class Visit {
       this.soap,
       new Date(),
       this.createdAt,
+      this.author,
     )
   }
 
@@ -175,6 +183,7 @@ export class Visit {
       props.soap,
       props.finishedAt,
       props.createdAt,
+      props.author ?? null,
     )
   }
 }

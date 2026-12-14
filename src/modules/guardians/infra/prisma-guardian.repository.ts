@@ -4,12 +4,19 @@ import type {
   PrismaClient,
 } from '../../../generated/prisma/client.ts'
 import { LIVE } from '../../../shared/prisma/not-deleted.ts'
+import { livePatientOf } from '../../../shared/prisma/patient-access.ts'
 import { Address } from '../domain/address.ts'
 import { Cpf } from '../domain/cpf.ts'
 import { Guardian } from '../domain/guardian-entity.ts'
 import type { GuardianRepository } from '../domain/guardian-repository.ts'
 
 // Junto com o tutor, o banco só traz o endereço atual
+// O vet vê o tutor que ele cadastrou e o tutor de um pet que ele pode ver
+const visibleTo = (userId: string) => ({
+  ...LIVE,
+  OR: [{ userId }, { patients: { some: livePatientOf(userId) } }],
+})
+
 const CURRENT_ADDRESS = { addresses: { where: { current: true }, take: 1 } }
 
 export class PrismaGuardianRepository implements GuardianRepository {
@@ -35,7 +42,7 @@ export class PrismaGuardianRepository implements GuardianRepository {
 
   async findById(id: string, userId: string): Promise<Guardian | null> {
     const row = await this.prisma.guardian.findFirst({
-      where: { id, userId, ...LIVE },
+      where: { id, ...visibleTo(userId) },
       include: CURRENT_ADDRESS,
     })
     return row ? this.toDomain(row) : null
@@ -51,7 +58,7 @@ export class PrismaGuardianRepository implements GuardianRepository {
 
   async listByUser(userId: string): Promise<Guardian[]> {
     const rows = await this.prisma.guardian.findMany({
-      where: { userId, ...LIVE },
+      where: visibleTo(userId),
       include: CURRENT_ADDRESS,
       orderBy: { name: 'asc' },
     })

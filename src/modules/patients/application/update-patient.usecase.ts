@@ -9,6 +9,7 @@ import type {
   UpdatePatientInput as PatientChanges,
 } from '../domain/patient-entity.ts'
 import type { PatientRepository } from '../domain/patient-repository.ts'
+import { diffPatient } from '../domain/patient-change.ts'
 
 // A rota manda o breedId. O use case troca pela raça do catálogo.
 type UpdatePatientInput = Omit<PatientChanges, 'breed'> & {
@@ -40,14 +41,20 @@ export class UpdatePatient {
     const result = patient.update({ ...changes, breed: breed ?? undefined })
     if (result.isLeft()) return left(result.value)
 
+    // Qualquer vet com acesso edita o pet. O microchip não repete entre os pets
+    // de quem cadastrou, então a conferência usa o dono do cadastro.
     const { microchip } = result.value
     if (
       microchip &&
-      (await this.patients.microchipInUse(microchip, userId, patientId))
+      (await this.patients.microchipInUse(microchip, patient.userId, patientId))
     )
       return left(new MicrochipAlreadyInUse(microchip))
 
-    await this.patients.update(result.value)
+    // O histórico guarda quem mudou o quê
+    await this.patients.update(result.value, {
+      userId,
+      changes: diffPatient(patient, result.value),
+    })
 
     return right(result.value)
   }

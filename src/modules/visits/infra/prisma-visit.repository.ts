@@ -18,9 +18,16 @@ import {
   scaleToRow,
 } from '../../../shared/prisma/body-condition-scale.ts'
 import { LIVE, LIVE_VISIT } from '../../../shared/prisma/not-deleted.ts'
+import {
+  livePatientOf,
+  liveVisitOf,
+} from '../../../shared/prisma/patient-access.ts'
 
-// O atendimento sempre vem junto com o SOAP dele
-const WITH_SOAP = { soap: true }
+// O atendimento sempre vem junto com o SOAP dele e o nome do autor
+const WITH_SOAP = {
+  soap: true,
+  user: { select: { name: true, crmv: true } },
+}
 
 // Mais novo primeiro. Com o mesmo visitedAt, ganha o último cadastrado
 const NEWEST_FIRST = [
@@ -59,7 +66,7 @@ export class PrismaVisitRepository implements VisitRepository {
 
   async findById(id: string, userId: string): Promise<Visit | null> {
     const row = await this.prisma.visit.findFirst({
-      where: { id, userId, ...LIVE_VISIT },
+      where: { id, ...liveVisitOf(userId) },
       include: WITH_SOAP,
     })
     return row ? this.toDomain(row) : null
@@ -67,7 +74,7 @@ export class PrismaVisitRepository implements VisitRepository {
 
   async listByPatient(patientId: string, userId: string): Promise<Visit[]> {
     const rows = await this.prisma.visit.findMany({
-      where: { patientId, userId, ...LIVE_VISIT },
+      where: { patientId, ...liveVisitOf(userId) },
       include: WITH_SOAP,
       orderBy: NEWEST_FIRST,
     })
@@ -201,8 +208,7 @@ export class PrismaVisitRepository implements VisitRepository {
     const row = await this.prisma.visit.findFirst({
       where: {
         patientId,
-        userId,
-        ...LIVE_VISIT,
+        ...liveVisitOf(userId),
         OR: [
           { weightKg: { not: null } },
           { temperatureC: { not: null } },
@@ -225,7 +231,7 @@ export class PrismaVisitRepository implements VisitRepository {
 
   async patientExists(patientId: string, userId: string): Promise<boolean> {
     const count = await this.prisma.patient.count({
-      where: { id: patientId, userId, ...LIVE },
+      where: { id: patientId, ...livePatientOf(userId) },
     })
     return count > 0
   }
@@ -234,7 +240,7 @@ export class PrismaVisitRepository implements VisitRepository {
     userId: string,
   ): Promise<VisitPatient | null> {
     const row = await this.prisma.patient.findFirst({
-      where: { id: patientId, userId, ...LIVE },
+      where: { id: patientId, ...livePatientOf(userId) },
       select: {
         birthDate: true,
         breed: {
@@ -274,7 +280,12 @@ export class PrismaVisitRepository implements VisitRepository {
     }
   }
 
-  private toDomain(row: VisitRow & { soap: SoapRow | null }): Visit {
+  private toDomain(
+    row: VisitRow & {
+      soap: SoapRow | null
+      user?: { name: string; crmv: string | null }
+    },
+  ): Visit {
     return Visit.restore({
       id: row.id,
       userId: row.userId,
@@ -296,6 +307,7 @@ export class PrismaVisitRepository implements VisitRepository {
       soap: row.soap ? Soap.restore(row.soap) : Soap.create(),
       finishedAt: row.finishedAt,
       createdAt: row.createdAt,
+      author: row.user ?? null,
     })
   }
 }

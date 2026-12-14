@@ -22,10 +22,13 @@ function toDate(value: string | undefined) {
   return value === undefined ? undefined : new Date(value)
 }
 
+// userId: o front compara com o /users/me e esconde o editar de quem não é o autor
 function toHttp(visit: Visit) {
   return {
     id: visit.id,
     patientId: visit.patientId,
+    userId: visit.userId,
+    author: visit.author,
     authorType: visit.authorType,
     type: visit.type,
     visitedAt: visit.visitedAt.toISOString(),
