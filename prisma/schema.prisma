@@ -56,6 +56,7 @@ model User {
   notificationReads NotificationRead[]
   patientAccesses   PatientAccess[]    @relation("PatientAccessUser")
   accessesGranted   PatientAccess[]    @relation("PatientAccessGrantedBy")
+  accessRequests    AccessRequest[]    @relation("AccessRequestVet")
   patientChanges    PatientChange[]
 
   @@map("users")
@@ -528,4 +529,29 @@ model NotificationRead {
 
   @@id([userId, key])
   @@map("notification_reads")
+}
+
+// O vet pede para ver os pets de um tutor, pelo e-mail dele. O pedido fica
+// guardado pelo e-mail: o tutor vê quando entrar, mesmo que crie a conta depois.
+// Assim o vet não descobre se um e-mail tem conta. O tutor escolhe os pets.
+enum AccessRequestStatus {
+  pending
+  approved
+  declined
+  cancelled
+}
+
+model AccessRequest {
+  id            String              @id @default(uuid())
+  vetId         String              @map("vet_id")
+  vet           User                @relation("AccessRequestVet", fields: [vetId], references: [id], onDelete: Restrict)
+  guardianEmail String              @map("guardian_email") // sempre em minúsculas
+  message       String?
+  status        AccessRequestStatus @default(pending)
+  createdAt     DateTime            @default(now()) @map("created_at")
+  decidedAt     DateTime?           @map("decided_at")
+
+  @@index([guardianEmail])
+  @@index([vetId])
+  @@map("access_requests")
 }
