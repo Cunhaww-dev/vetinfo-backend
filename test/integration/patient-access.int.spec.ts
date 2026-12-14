@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { DeleteAttachment } from '../../src/modules/attachments/application/delete-attachment.usecase.ts'
 import { PrismaAttachmentRepository } from '../../src/modules/attachments/infra/prisma-attachment.repository.ts'
+import { PrismaConsentRepository } from '../../src/modules/consents/infra/prisma-consent.repository.ts'
 import { UpdateGuardian } from '../../src/modules/guardians/application/update-guardian.usecase.ts'
 import { PrismaGuardianRepository } from '../../src/modules/guardians/infra/prisma-guardian.repository.ts'
 import { StopMedication } from '../../src/modules/medications/application/stop-medication.usecase.ts'
@@ -166,6 +167,10 @@ describe('acesso ao pet', () => {
     expect(await medications.listByPatient(ids.patient, B)).toHaveLength(1)
     expect(await vaccines.listByPatient(ids.patient, B)).toHaveLength(1)
     expect(await attachments.listByPatient(ids.patient, B)).toHaveLength(1)
+    // A ficha do pet lista os consentimentos: sem o pet aqui, ela não abre
+    expect(
+      await new PrismaConsentRepository(prisma).findPatient(ids.patient, B),
+    ).not.toBeNull()
   })
 
   it('o B não muda o que o A escreveu, nem o tutor do A', async () => {
@@ -245,6 +250,9 @@ describe('acesso ao pet', () => {
     expect(await patients.findById(ids.patient, B)).toBeNull()
     expect(await visits.findById(ids.visit, B)).toBeNull()
     expect(await guardians.findById(ids.guardian, B)).toBeNull()
+    expect(
+      await new PrismaConsentRepository(prisma).findPatient(ids.patient, B),
+    ).toBeNull()
     expect((await visits.search(B, { page: 1, pageSize: 20 })).total).toBe(1)
   })
 
