@@ -22,6 +22,11 @@ export const createdInviteSchema = z
         'Aparece só nesta resposta. O banco guarda o hash. O front monta o link e o QR com ele',
     }),
     expiresAt: z.iso.datetime(),
+    sentTo: z.email().optional().meta({
+      example: 'marina@exemplo.com',
+      description:
+        'Só no convite de dono: o e-mail do tutor que recebeu o convite',
+    }),
   })
   .meta({ id: 'CreatedInvite' })
 
@@ -40,10 +45,13 @@ export const invitePaths: ZodOpenApiPathsObject = {
       operationId: 'createOwnerInvite',
       summary: 'O vet convida o tutor para ser o dono do pet',
       description:
-        'Qualquer vet com acesso ao pet convida. O convite novo revoga o anterior. O tutor abre o link (ou lê o QR), cria a conta de tutor e aceita.',
+        'Qualquer vet com acesso ao pet convida. O convite novo revoga o anterior. O convite vai por e-mail para o tutor cadastrado no pet, e só a conta com esse e-mail aceita.',
       requestParams: { path: z.object({ patientId: uuid }) },
       responses: {
         '201': json('O convite, com o código aberto', createdInviteSchema),
+        '422': error(
+          'O pet não tem tutor com e-mail (GUARDIAN_EMAIL_REQUIRED)',
+        ),
         '401': unauthorized,
         '403': error('A conta não é de vet (WRONG_ACCOUNT_TYPE)'),
         '404': error('Pet não existe ou sem acesso (PATIENT_NOT_FOUND)'),
@@ -93,6 +101,11 @@ export const invitePaths: ZodOpenApiPathsObject = {
               name: z.string().meta({ example: 'Dra. Ana' }),
               crmv: z.string().nullable().meta({ example: 'SP12345' }),
             }),
+            sentTo: z.string().nullable().meta({
+              example: 'ma***@exemplo.com',
+              description:
+                'Convite de dono: o e-mail que recebeu, com parte escondida. O tutor entra com ele',
+            }),
           }),
         ),
         '404': notAvailable,
@@ -106,13 +119,26 @@ export const invitePaths: ZodOpenApiPathsObject = {
       operationId: 'acceptInvite',
       summary: 'Aceita o convite',
       description:
-        'owner: só a conta de tutor aceita, e vira dona do pet. vet: só a conta de vet (profissional) aceita, e ganha acesso ao pet. O convite serve uma vez.',
+        'owner: só a conta de tutor com o e-mail do convite aceita, e só com confirm = true (o tutor confirma que o pet é dele e aceita o acesso do vet). Ela vira dona do pet. vet: só a conta de vet (profissional) aceita, e ganha acesso ao pet. O convite serve uma vez.',
       requestParams: codeParams,
+      requestBody: {
+        content: {
+          'application/json': {
+            schema: z.object({
+              confirm: z.boolean().optional().meta({
+                description:
+                  'Convite de dono: true = "este pet é meu e aceito o acesso do vet"',
+              }),
+            }),
+          },
+        },
+      },
       responses: {
         '200': json('O que o convite fez', z.object({ kind, patientId: uuid })),
+        '422': error('Falta confirmar o pet (INVITE_CONFIRMATION_REQUIRED)'),
         '401': unauthorized,
         '403': error(
-          'O tipo da conta não aceita este convite (WRONG_ACCOUNT_TYPE)',
+          'O tipo da conta não aceita este convite (WRONG_ACCOUNT_TYPE) ou o convite foi para outro e-mail (INVITE_EMAIL_MISMATCH)',
         ),
         '404': notAvailable,
         '409': error('O pet já tem outro dono (PATIENT_ALREADY_OWNED)'),

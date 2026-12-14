@@ -4,6 +4,8 @@ import {
   ensureGuardian,
   ensureVet,
 } from '../../../shared/http/ensure-authenticated.middleware.ts'
+import { deliver, frontendUrl } from '../../../shared/email/email.ts'
+import { ownerInviteEmail } from '../../../shared/email/invite-emails.ts'
 import { prisma } from '../../../shared/prisma/client.ts'
 import { AcceptInvite } from '../application/accept-invite.usecase.ts'
 import { CreateOwnerInvite } from '../application/create-owner-invite.usecase.ts'
@@ -15,7 +17,14 @@ import { PrismaInviteRepository } from './prisma-invite.repository.ts'
 export const inviteRepository = new PrismaInviteRepository(prisma)
 
 const controller = new InviteController(
-  new CreateOwnerInvite(inviteRepository),
+  new CreateOwnerInvite(inviteRepository, ({ code, ...mail }) =>
+    deliver(
+      ownerInviteEmail({
+        ...mail,
+        link: `${frontendUrl}/convite/${encodeURIComponent(code)}`,
+      }),
+    ),
+  ),
   new PreviewInvite(inviteRepository),
   new AcceptInvite(inviteRepository),
   new CreateVetInvite(inviteRepository),

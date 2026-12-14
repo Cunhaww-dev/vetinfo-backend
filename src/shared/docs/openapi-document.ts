@@ -10,6 +10,7 @@ import { guardianPaths } from '../../modules/guardians/infra/guardian.docs.ts'
 import { patientPaths } from '../../modules/patients/infra/patient.docs.ts'
 import { userPaths } from '../../modules/users/infra/user.docs.ts'
 import { invitePaths } from '../../modules/invites/infra/invite.docs.ts'
+import { accessRequestPaths } from '../../modules/access-requests/infra/access-request.docs.ts'
 import { myPetPaths } from '../../modules/my-pets/infra/my-pet.docs.ts'
 import { visitPaths } from '../../modules/visits/infra/visit.docs.ts'
 
@@ -59,6 +60,11 @@ export const openApiDocument = createDocument(
         name: 'Invites',
         description: 'Convites: o tutor vira dono do pet, e o vet ganha acesso',
       },
+      {
+        name: 'Access requests',
+        description:
+          'O vet pede para ver os pets de um tutor, e o tutor escolhe',
+      },
       { name: 'My pets', description: 'A área do tutor: os pets dele' },
       { name: 'Visits', description: 'Atendimentos, sinais vitais e SOAP' },
       {
@@ -89,6 +95,7 @@ export const openApiDocument = createDocument(
       ...consentPaths,
       ...sharePaths,
       ...invitePaths,
+      ...accessRequestPaths,
       ...myPetPaths,
     },
   },

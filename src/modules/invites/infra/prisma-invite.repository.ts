@@ -15,6 +15,7 @@ const PATIENT_FIELDS = {
   name: true,
   ownerId: true,
   breed: { select: { name: true, species: { select: { name: true } } } },
+  guardian: { select: { name: true, email: true, deletedAt: true } },
 }
 
 type PatientRow = {
@@ -22,6 +23,7 @@ type PatientRow = {
   name: string
   ownerId: string | null
   breed: { name: string; species: { name: string } }
+  guardian: { name: string; email: string; deletedAt: Date | null } | null
 }
 
 const toPatient = (row: PatientRow): InvitePatient => ({
@@ -30,6 +32,11 @@ const toPatient = (row: PatientRow): InvitePatient => ({
   ownerId: row.ownerId,
   breed: row.breed.name,
   species: row.breed.species.name,
+  // O tutor apagado não conta
+  guardian:
+    row.guardian && !row.guardian.deletedAt && row.guardian.email
+      ? { name: row.guardian.name, email: row.guardian.email }
+      : null,
 })
 
 const toDomain = (row: InviteRow) => PatientInvite.restore(row)
@@ -43,6 +50,13 @@ const open = (now: Date) => ({
 
 export class PrismaInviteRepository implements InviteRepository {
   constructor(private readonly prisma: PrismaClient) {}
+
+  async findInviter(userId: string) {
+    return this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { name: true, crmv: true },
+    })
+  }
 
   async findPatientForVet(patientId: string, userId: string) {
     const row = await this.prisma.patient.findFirst({

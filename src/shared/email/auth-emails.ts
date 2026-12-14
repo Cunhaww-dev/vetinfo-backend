@@ -3,7 +3,7 @@ import type { Email } from './email-sender.ts'
 const BRAND = '#00A76F'
 
 // O nome vem do cadastro: escapa para não virar HTML dentro do e-mail
-const escapeHtml = (value: string) =>
+export const escapeHtml = (value: string) =>
   value
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -11,7 +11,7 @@ const escapeHtml = (value: string) =>
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;')
 
-const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name
+export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name
 
 // Só caminho do próprio front ("/convite/ABC"). "//site.com" e "https://..."
 // ficam de fora: o link do e-mail nunca leva para outro site.
@@ -21,7 +21,10 @@ export const safeNextPath = (value: string | null | undefined) =>
     ? value
     : null
 
-type Layout = {
+// Sem nome (o pedido de acesso vai para um e-mail sem conta), só "Olá!"
+const greeting = (name: string) => (name ? `Oi, ${firstName(name)}!` : 'Olá!')
+
+export type Layout = {
   name: string
   title: string
   intro: string
@@ -30,7 +33,7 @@ type Layout = {
   outro: string
 }
 
-function layout({ name, title, intro, button, link, outro }: Layout) {
+export function layout({ name, title, intro, button, link, outro }: Layout) {
   const html = `<!doctype html>
 <html lang="pt-BR">
 <body style="margin:0;padding:24px;background:#F4F6F8;font-family:Arial,Helvetica,sans-serif;color:#1C252E">
@@ -40,7 +43,7 @@ function layout({ name, title, intro, button, link, outro }: Layout) {
         <tr><td>
           <p style="margin:0 0 24px;font-size:20px;font-weight:bold;color:${BRAND}">VetInfo</p>
           <h1 style="margin:0 0 12px;font-size:22px">${escapeHtml(title)}</h1>
-          <p style="margin:0 0 8px;font-size:15px;line-height:1.5">Oi, ${escapeHtml(firstName(name))}!</p>
+          <p style="margin:0 0 8px;font-size:15px;line-height:1.5">${escapeHtml(greeting(name))}</p>
           <p style="margin:0 0 24px;font-size:15px;line-height:1.5">${intro}</p>
           <p style="margin:0 0 24px"><a href="${link}" style="display:inline-block;background:${BRAND};color:#FFFFFF;text-decoration:none;font-weight:bold;padding:12px 24px;border-radius:8px">${button}</a></p>
           <p style="margin:0 0 8px;font-size:13px;color:#637381;line-height:1.5">${outro}</p>
@@ -51,7 +54,7 @@ function layout({ name, title, intro, button, link, outro }: Layout) {
   </table>
 </body>
 </html>`
-  const text = `Oi, ${firstName(name)}!\n\n${intro}\n\n${button}: ${link}\n\n${outro}`
+  const text = `${greeting(name)}\n\n${intro}\n\n${button}: ${link}\n\n${outro}`
   return { html, text }
 }
 

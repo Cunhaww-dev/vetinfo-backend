@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { ConsoleEmailSender } from '../../src/shared/email/console-email-sender.ts'
+import { emailSender } from '../../src/shared/email/email.ts'
 import { prisma } from '../../src/shared/prisma/client.ts'
 import { signUp, startServer } from './http.ts'
 
-// O vet convida o tutor. O tutor cria a conta de tutor, aceita e vira o dono do pet.
+// O vet convida o tutor. O convite vai para o e-mail do tutor cadastrado.
+// O tutor entra com esse e-mail, confirma que o pet é dele e vira o dono.
 
 let server: Awaited<ReturnType<typeof startServer>>
 let vet: { id: string; cookie: string }
@@ -104,6 +107,33 @@ describe('conta de tutor', () => {
 
 describe('convite do tutor', () => {
   let code: string
+  const sent = () => (emailSender() as ConsoleEmailSender).sent
+
+  it('sem tutor com e-mail no pet, não tem convite', async () => {
+    const response = await server.request(
+      'POST',
+      `/patients/${patientId}/invites`,
+      { cookie: vet.cookie },
+    )
+    expect(response.status).toBe(422)
+    expect(response.body.code).toBe('GUARDIAN_EMAIL_REQUIRED')
+
+    // O vet cadastra o tutor do pet. O e-mail com maiúsculas é o mesmo.
+    await prisma.patient.update({
+      where: { id: patientId },
+      data: {
+        guardian: {
+          create: {
+            userId: vet.id,
+            name: 'Marina Costa',
+            phone: '11987654321',
+            email: 'TUTOR@test.com',
+            birthDate: new Date('1990-01-01'),
+          },
+        },
+      },
+    })
+  })
 
   it('o vet sem acesso ao pet não convida', async () => {
     const response = await server.request(
@@ -127,7 +157,13 @@ describe('convite do tutor', () => {
     )
     expect(second.status).toBe(201)
     expect(second.body.kind).toBe('owner')
+    expect(second.body.sentTo).toBe('TUTOR@test.com')
     code = second.body.code
+
+    // O convite vai por e-mail para o tutor, com o link do convite
+    const email = sent().findLast((item) => item.to === 'TUTOR@test.com')
+    expect(email?.subject).toContain('Thor')
+    expect(email?.text).toContain(`/convite/${code}`)
 
     const old = await server.request('GET', `/invites/${first.body.code}`)
     expect(old.status).toBe(410)
@@ -145,6 +181,7 @@ describe('convite do tutor', () => {
       kind: 'owner',
       patient: { name: 'Thor', species: 'Cão', breed: 'SRD' },
       createdBy: { name: 'Vet A', crmv: 'SP12345' },
+      sentTo: 'TU***@test.com',
     })
   })
 
@@ -161,9 +198,27 @@ describe('convite do tutor', () => {
     expect(response.body.code).toBe('WRONG_ACCOUNT_TYPE')
   })
 
+  it('outro tutor não aceita o convite de outro e-mail', async () => {
+    const response = await server.request('POST', `/invites/${code}/accept`, {
+      cookie: otherTutor.cookie,
+      body: { confirm: true },
+    })
+    expect(response.status).toBe(403)
+    expect(response.body.code).toBe('INVITE_EMAIL_MISMATCH')
+  })
+
+  it('sem confirmar que o pet é dele, o tutor não aceita', async () => {
+    const response = await server.request('POST', `/invites/${code}/accept`, {
+      cookie: tutor.cookie,
+    })
+    expect(response.status).toBe(422)
+    expect(response.body.code).toBe('INVITE_CONFIRMATION_REQUIRED')
+  })
+
   it('o tutor aceita e vira o dono do pet', async () => {
     const response = await server.request('POST', `/invites/${code}/accept`, {
       cookie: tutor.cookie,
+      body: { confirm: true },
     })
     expect(response.status).toBe(200)
     expect(response.body).toEqual({ kind: 'owner', patientId })
@@ -220,7 +275,7 @@ describe('convite do tutor', () => {
     const response = await server.request(
       'POST',
       `/invites/${created.body.code}/accept`,
-      { cookie: tutor.cookie },
+      { cookie: tutor.cookie, body: { confirm: true } },
     )
     expect(response.status).toBe(410)
   })
