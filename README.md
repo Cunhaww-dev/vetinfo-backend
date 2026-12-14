@@ -30,6 +30,8 @@ O `BETTER_AUTH_SECRET` assina as sessões e não pode ficar vazio. Gere um valor
 openssl rand -base64 32
 ```
 
+O e-mail (confirmar o e-mail e trocar a senha) sai pelo [Resend](https://resend.com), no plano grátis (100 por dia). Sem `RESEND_API_KEY`, o e-mail aparece no terminal do back, com o link, e dá para testar tudo local sem enviar nada. Com a chave, preencha também o `EMAIL_FROM` com um endereço do domínio verificado no Resend. O `FRONTEND_URL` é o endereço do front: os links dos e-mails abrem telas dele. O `EMAIL_REPLY_TO` é opcional.
+
 ```bash
 # 5. Sobe o Postgres (espere ficar healthy, leva uns segundos)
 docker compose up -d
@@ -117,16 +119,24 @@ As rotas da clínica (pacientes, atendimentos, medicações, vacinas, anexos, tu
 
 ### Usuários e sessão
 
-| Método | Rota                      | O que faz                                            |
-| ------ | ------------------------- | ---------------------------------------------------- |
-| GET    | `/health`                 | Verificação de saúde                                 |
-| POST   | `/users`                  | Cadastro (`professional`, `student` ou `guardian`)   |
-| GET    | `/users/me`               | Perfil do usuário logado                             |
-| PATCH  | `/users/me/crmv`          | Estudante ativa o CRMV e vira `professional`         |
-| PATCH  | `/users/me/type`          | Primeiro acesso com Google: confirma o tipo da conta |
-| POST   | `/api/auth/sign-in/email` | Login, cria a sessão e grava o cookie                |
-| GET    | `/api/auth/get-session`   | Devolve a sessão e o usuário logado                  |
-| POST   | `/api/auth/sign-out`      | Encerra a sessão                                     |
+| Método | Rota                                | O que faz                                                                  |
+| ------ | ----------------------------------- | -------------------------------------------------------------------------- |
+| GET    | `/health`                           | Verificação de saúde                                                       |
+| POST   | `/users`                            | Cadastro (`professional`, `student` ou `guardian`) e e-mail de confirmação |
+| GET    | `/users/me`                         | Perfil do usuário logado                                                   |
+| PATCH  | `/users/me/crmv`                    | Estudante ativa o CRMV e vira `professional`                               |
+| PATCH  | `/users/me/type`                    | Primeiro acesso com Google: confirma o tipo da conta                       |
+| POST   | `/api/auth/sign-in/email`           | Login, cria a sessão e grava o cookie                                      |
+| GET    | `/api/auth/get-session`             | Devolve a sessão e o usuário logado                                        |
+| POST   | `/api/auth/sign-out`                | Encerra a sessão                                                           |
+| GET    | `/api/auth/verify-email?token=`     | Confirma o e-mail, cria a sessão e grava o cookie                          |
+| POST   | `/api/auth/send-verification-email` | Manda outro link de confirmação                                            |
+| POST   | `/api/auth/request-password-reset`  | Manda o link para trocar a senha                                           |
+| POST   | `/api/auth/reset-password`          | Troca a senha com o token do link e derruba as outras sessões              |
+
+**O login pede o e-mail confirmado.** O cadastro não entra: ele manda um link para `<FRONTEND_URL>/verify-email?token=...`. Sem confirmar, o login responde `403 EMAIL_NOT_VERIFIED` e manda um link novo. Com `returnTo` no cadastro (ex.: `/convite/K7MXQ2PA9R`), o link leva `&next=` com esse caminho, e o front volta para o convite depois de confirmar, mesmo se o e-mail abrir em outra aba. A conta do Google já nasce confirmada.
+
+**Esqueci minha senha.** O link vai para `<FRONTEND_URL>/reset-password?token=...`, vale 1 hora e serve uma vez. A resposta é a mesma para qualquer e-mail, com conta ou sem conta. Serve também para a conta do Google sem senha: a lib cria a senha.
 
 As rotas `/api/auth/*` são do better-auth. O cadastro **só** acontece por `POST /users`: a rota `POST /api/auth/sign-up/email` do better-auth responde 404, e o motivo está nas decisões abaixo.
 
@@ -376,6 +386,8 @@ Separando app.ts e server.ts pois quando tivermos testes E2E com vitest o teste 
 **O id do usuário é gerado pelo better-auth, não pela entidade.** O `create()` da entidade ainda gera um UUID, mas o cadastro do better-auth gera o próprio id e não aceita um de fora. Por isso o `signUp()` devolve o usuário como o banco gravou, montado com `restore()`, e é esse id que a API devolve. Vale registrar porque a intuição engana: o `@default(uuid())` do Prisma também não é um default do Postgres, o UUID é gerado em JavaScript na hora do insert.
 
 **O `crmvActivatedAt` não usa `input: false`.** Essa opção do better-auth bloqueia o campo em qualquer chamada, até nas do próprio servidor, e quem calcula a data é a entidade. Sem ela, o campo ficaria aberto na rota pública de cadastro, e é mais um motivo para essa rota estar fechada.
+
+**O e-mail sai sem `await`.** A resposta do pedido não espera o Resend. Assim, o tempo da resposta não mostra se o e-mail tem conta, e uma falha no Resend não derruba o cadastro: ela vai para o log, e a pessoa pede outro link. O envio fica atrás da porta `EmailSender` (`shared/email/`), igual ao storage: com a chave vai pelo Resend, sem a chave vai para o terminal. Os testes e o seed demo apagam a chave antes, para nunca mandar e-mail de verdade.
 
 **Login com email inexistente e login com senha errada devolvem exatamente a mesma resposta.** O better-auth já faz isso: mesmo status, mesmo código, mesma mensagem. Diferenciar os dois entregaria de graça a lista de quem tem conta no sistema para qualquer um disposto a testar emails, e num produto que guarda dado clínico isso é problema sério.
 
