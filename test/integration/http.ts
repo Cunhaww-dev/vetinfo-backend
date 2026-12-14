@@ -2,6 +2,7 @@ import type { AddressInfo } from 'node:net'
 import type { Server } from 'node:http'
 import { app } from '../../src/app.ts'
 import { auth } from '../../src/shared/auth/auth.ts'
+import { prisma } from '../../src/shared/prisma/client.ts'
 
 // Sobe o app numa porta livre e faz pedidos HTTP de verdade, com o cookie da sessão.
 // Assim o teste passa pelos middlewares (login e tipo da conta), como o front.
@@ -38,7 +39,8 @@ export async function startServer() {
   return { request, close: () => server.close() }
 }
 
-// Cria a conta pela lib (sem o bloqueio do /sign-up/email) e devolve o cookie
+// Cria a conta pela lib (sem o bloqueio do /sign-up/email), confirma o e-mail
+// e devolve o cookie
 export async function signUp(
   request: Awaited<ReturnType<typeof startServer>>['request'],
   user: {
@@ -51,6 +53,11 @@ export async function signUp(
   const password = 'password123'
   const created = await auth.api.signUpEmail({
     body: { ...user, crmv: user.crmv ?? null, password },
+  })
+  // O login pede o e-mail confirmado. Aqui o teste confirma direto no banco.
+  await prisma.user.update({
+    where: { id: created.user.id },
+    data: { emailVerified: true },
   })
   const signIn = await request('POST', '/api/auth/sign-in/email', {
     body: { email: user.email, password },

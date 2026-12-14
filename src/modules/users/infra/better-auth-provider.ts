@@ -25,6 +25,7 @@ export class BetterAuthProvider implements AuthProvider {
   async signUp(
     user: User,
     password: string,
+    returnTo: string | null,
   ): Promise<Either<EmailAlreadyInUse, User>> {
     let signedUp
     try {
@@ -36,6 +37,8 @@ export class BetterAuthProvider implements AuthProvider {
           type: user.type,
           crmv: user.crmv,
           crmvActivatedAt: user.crmvActivatedAt,
+          // A lib põe no link do e-mail de confirmação
+          ...(returnTo ? { callbackURL: returnTo } : {}),
         },
       })
     } catch (error) {
@@ -45,10 +48,9 @@ export class BetterAuthProvider implements AuthProvider {
     }
     const { user: created, token } = signedUp
 
-    // O signUpEmail também faz login e cria uma sessão. O cookie dessa sessão
-    // nunca chega ao front, então ela ficaria válida no banco por 7 dias sem uso.
-    // O autoSignIn: false resolveria, mas ele faz a lib responder e-mail repetido
-    // com um usuário falso (201), em vez de um erro.
+    // Com requireEmailVerification, o signUpEmail não cria sessão (token null).
+    // Fica a proteção: se um dia ele criar, o cookie nunca chega ao front e a
+    // sessão ficaria válida no banco por 7 dias sem uso.
     if (token) {
       const { internalAdapter } = await auth.$context
       await internalAdapter.deleteSession(token)

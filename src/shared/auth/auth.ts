@@ -5,6 +5,13 @@ import { prisma } from '../prisma/client.ts'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import { lastLoginMethod } from 'better-auth/plugins'
 import { importGooglePhoto } from '../../modules/users/infra/import-google-photo.ts'
+import {
+  resetPasswordEmail,
+  safeNextPath,
+  verifyEmail,
+} from '../email/auth-emails.ts'
+import { emailSender, frontendUrl } from '../email/email.ts'
+import type { Email } from '../email/email-sender.ts'
 
 type WithToken = { token?: unknown }
 
@@ -17,6 +24,19 @@ function hideToken(body: unknown): unknown {
   const { token: _token, ...rest } = body as WithToken
   if ('session' in rest) rest.session = hideToken(rest.session) // /get-session
   return rest
+}
+
+// Sem await: a resposta não espera o Resend. Assim o tempo da resposta não
+// mostra se o e-mail existe, e uma falha no envio não derruba o pedido.
+function deliver(email: Email) {
+  emailSender()
+    .send(email)
+    .catch((error: unknown) => {
+      console.error(
+        '[email] falhou:',
+        error instanceof Error ? error.message : error,
+      )
+    })
 }
 
 const ROUTES_WITH_TOKEN = ['/sign-in/email', '/get-session', '/list-sessions']
@@ -41,7 +61,40 @@ const google =
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: 'postgresql' }), // A lib usa o nosso client, acha a table pelo nome do model
 
-  emailAndPassword: { enabled: true },
+  emailAndPassword: {
+    enabled: true,
+    // Sem e-mail confirmado, o login responde 403 EMAIL_NOT_VERIFIED
+    requireEmailVerification: true,
+    // A senha nova derruba as outras sessões: quem roubou a senha perde o acesso
+    revokeSessionsOnPasswordReset: true,
+    // O link abre a tela do front, que manda o token e a senha nova para a lib.
+    // Serve também para a conta do Google sem senha: a lib cria a senha.
+    sendResetPassword: async ({ user, token }) =>
+      deliver(
+        resetPasswordEmail({
+          to: user.email,
+          name: user.name,
+          link: `${frontendUrl}/reset-password?token=${encodeURIComponent(token)}`,
+        }),
+      ),
+  },
+
+  emailVerification: {
+    // No cadastro e em cada login sem e-mail confirmado, vai um link novo
+    sendOnSignUp: true,
+    sendOnSignIn: true,
+    // Confirmou o e-mail: já entra, sem digitar a senha de novo
+    autoSignInAfterVerification: true,
+    // O link abre a tela do front. O "next" leva para onde a pessoa estava,
+    // por exemplo o convite do tutor, mesmo se o e-mail abrir em outra aba.
+    sendVerificationEmail: async ({ user, url, token }) => {
+      const next = safeNextPath(new URL(url).searchParams.get('callbackURL'))
+      const link = new URL(`${frontendUrl}/verify-email`)
+      link.searchParams.set('token', token)
+      if (next) link.searchParams.set('next', next)
+      deliver(verifyEmail({ to: user.email, name: user.name, link: link.href }))
+    },
+  },
 
   socialProviders: google,
 

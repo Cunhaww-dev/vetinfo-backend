@@ -107,7 +107,7 @@ export class UserController {
   }
 
   register = async (req: Request, res: Response) => {
-    const { name, email, password, type, crmv } = req.body
+    const { name, email, password, type, crmv, returnTo } = req.body
 
     const result = await this.registerUser.execute({
       name,
@@ -115,6 +115,7 @@ export class UserController {
       password,
       type,
       crmv,
+      returnTo,
     })
 
     // O erro segue para o errorHandler, que escolhe o status pelo type
