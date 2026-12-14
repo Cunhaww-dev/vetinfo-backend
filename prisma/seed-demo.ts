@@ -15,6 +15,10 @@ import { prisma } from '../src/shared/prisma/client.ts'
 if (process.env.NODE_ENV === 'production')
   throw new Error('O seed demo não roda em produção.')
 
+// O cadastro manda o e-mail de confirmação. Sem a chave, ele fica no terminal:
+// o vetinfo.dev não é nosso, e o seed não manda e-mail de verdade.
+delete process.env.RESEND_API_KEY
+
 // A senha fica no .env, fora do código e do git
 const PASSWORD = process.env.DEMO_USER_PASSWORD
 if (!PASSWORD || PASSWORD.length < 8)
@@ -640,8 +644,14 @@ async function createUser() {
     password: PASSWORD,
     type: 'professional',
     crmv: 'SP12345',
+    returnTo: null,
   })
   if (result.isLeft()) throw result.value
+  // A conta demo já nasce com o e-mail confirmado, para entrar direto
+  await prisma.user.update({
+    where: { id: result.value.id },
+    data: { emailVerified: true },
+  })
   return result.value.id
 }
 

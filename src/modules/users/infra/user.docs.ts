@@ -67,9 +67,11 @@ export const userPaths: ZodOpenApiPathsObject = {
     post: {
       tags: ['Users'],
       operationId: 'registerUser',
-      summary: 'Cadastra um veterinário',
+      summary: 'Cadastra uma conta e envia o e-mail de confirmação',
       description:
-        '`professional` exige CRMV: UF + 1 a 6 números, com `S` no fim na inscrição secundária (ex.: `RJ54321`, `SP1234S`). `student` entra sem CRMV.',
+        '`professional` exige CRMV: UF + 1 a 6 números, com `S` no fim na inscrição secundária (ex.: `RJ54321`, `SP1234S`). `student` e `guardian` entram sem CRMV.\n\n' +
+        'Não faz login. A conta nasce com o e-mail sem confirmar, e o login responde 403 `EMAIL_NOT_VERIFIED` até a pessoa clicar no link do e-mail. ' +
+        'O link abre `/verify-email?token=...` no front. Com `returnTo` (ex.: `/convite/K7MXQ2PA9R`), o link leva `next` com esse caminho.',
       security: [],
       requestBody: {
         content: { 'application/json': { schema: registerUserSchema } },

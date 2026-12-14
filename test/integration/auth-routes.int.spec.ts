@@ -39,6 +39,11 @@ beforeAll(async () => {
       crmv: null,
     },
   })
+  // O login pede o e-mail confirmado
+  await prisma.user.update({
+    where: { email: EMAIL },
+    data: { emailVerified: true },
+  })
 })
 
 describe('blocked auth routes', () => {

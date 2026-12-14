@@ -10,6 +10,13 @@ export const registerUserSchema = z.object({
   password: z.string().min(8, 'Password must have at least 8 characters'),
   type: z.enum(['professional', 'student', 'guardian']),
   crmv: z.string().trim().nullish(),
+  // A tela do front para voltar depois de confirmar o e-mail, por exemplo o
+  // convite do tutor. Só caminho do próprio front: nunca outro site.
+  returnTo: z
+    .string()
+    .max(200)
+    .regex(/^\/(?!\/)/, 'returnTo must be a path like /convite/CODE')
+    .nullish(),
 })
 
 // Primeiro acesso: com o CRMV vira profissional. Sem ele (null), segue estudante.
